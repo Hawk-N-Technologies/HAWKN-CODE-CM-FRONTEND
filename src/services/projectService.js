@@ -7,7 +7,7 @@ import axios from "axios";
 const BASE = "/api/admin/projects";
 const config = { withCredentials: true };
 
-// Dropdown data for the form: { clients: [...], projectLeads: [...] }
+// Dropdown data for the form: { clients, projectLeads, projectTypes }
 export async function getProjectOptions() {
   const res = await axios.get(`${BASE}/options`, config);
   return res.data.data;
@@ -39,13 +39,8 @@ export async function getProjects({
 
   return res.data.data;
 }
+// FormData: the endpoint also takes an optional BRD file
 export async function createProject(formData) {
-  console.log("Is FormData:", formData instanceof FormData);
-
-  for (const [key, value] of formData.entries()) {
-    console.log("Sending:", key, value);
-  }
-
   const res = await axios.post(BASE, formData, {
     ...config,
     transformRequest: [(data) => data],
@@ -53,6 +48,14 @@ export async function createProject(formData) {
 
   return res.data;
 }
+
+// Add a project type from the form → { message, data: { uuid, name } }
+// (same name in any case returns the existing type)
+export async function addProjectType(name) {
+  const res = await axios.post(`${BASE}/types`, { name }, config);
+  return res.data;
+}
+
 // Edit sends every field again (same shape as create)
 export async function updateProject(uuid, payload) {
   const res = await axios.put(`${BASE}/${uuid}`, payload, config);

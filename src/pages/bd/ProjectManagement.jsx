@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from "react";
-import { useForm } from "react-hook-form";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -9,23 +8,17 @@ import {
 
 import Button from "../../components/common/Button";
 import Badge from "../../components/common/Badge";
-import Input from "../../components/common/Input";
-import Select from "../../components/common/Select";
 import ErrorState from "../../components/common/ErrorState";
 import StatCard from "../../components/cards/StatCard";
 import DataTable from "../../components/tables/DataTable";
 import TableSearch from "../../components/tables/TableSearch";
 import { showToast } from "../../components/common/Toast";
+import { getErrorMessage } from "../../services/payrollService";
+import ProjectSetupForm from "../../components/projects/ProjectSetupForm";
 import {
-  getErrorMessage,
-  getFieldErrors,
-} from "../../services/payrollService";
-import {
-  createProject,
   deleteProject,
   getProjectOptions,
   getProjects,
-  updateProject,
 } from "../../services/projectService";
 
 // ---------------------------------------------------------------------------
@@ -33,8 +26,6 @@ import {
 // ---------------------------------------------------------------------------
 
 // Must match the projects table CHECK constraints (database.sql)
-const TIERS = ["Tier I", "Tier II", "Tier III"];
-
 const STATUSES = [
   "Planning",
   "In Development",
@@ -61,22 +52,6 @@ const STATUS_TONE = {
   Cancelled: "danger",
 };
 
-// Select's built-in placeholder ("") is disabled, so "no lead" needs its own value
-const NO_LEAD = "none";
-
-const EMPTY_FORM = {
-  name: "",
-  clientUuid: "",
-  projectLeadUuid: NO_LEAD,
-  tier: "Tier I",
-  status: "Planning",
-  startDate: "",
-  deadline: "",
-  internalDeadline: "",
-  progress: 0,
-  description: "",
-};
-
 // "2026-10-15" → "15 Oct 2026" (built from parts so timezone can't shift the day)
 const formatDate = (yyyyMmDd) => {
   if (!yyyyMmDd) return "—";
@@ -93,24 +68,9 @@ const formatDate = (yyyyMmDd) => {
   });
 };
 
-// Short, readable ID from the UUID (the real ID stays the UUID)
-const shortId = (uuid) => `PRJ-${uuid.slice(0, 6).toUpperCase()}`;
-
-// Backend field errors → under the matching inputs
-function applyServerErrors(error, setError) {
-  const fieldErrors = getFieldErrors(error);
-
-  if (!fieldErrors) return;
-
-  Object.entries(fieldErrors).forEach(([field, message]) => {
-    if (field) {
-      setError(field, {
-        type: "server",
-        message,
-      });
-    }
-  });
-}
+// Project code (P7); older API responses fall back to a UUID-based ID
+const projectCode = (project) =>
+  project.code || `PRJ-${String(project.uuid).slice(0, 6).toUpperCase()}`;
 
 function ProgressBar({ value }) {
   return (
@@ -160,354 +120,6 @@ function DeadlineCell({ project }) {
 }
 
 // ---------------------------------------------------------------------------
-// Create / Edit form modal
-// ---------------------------------------------------------------------------
-
-/**
- * editing = null → create; editing = project → edit.
- * If the project's client / lead is no longer active, they're still shown
- * (marked) so editing other fields doesn't silently change them.
- */
-function ProjectForm({ editing, options, onSaved, onCancel }) {
-  const isEdit = Boolean(editing);
-
-  const {
-    register,
-    handleSubmit,
-    setError,
-    setValue,
-    formState: { errors, isSubmitting },
-  } = useForm({
-    defaultValues: isEdit
-      ? {
-          name: editing.name,
-          clientUuid: editing.client.uuid,
-          projectLeadUuid: editing.projectLead?.uuid ?? NO_LEAD,
-          tier: editing.tier,
-          status: editing.status,
-          startDate: editing.startDate ?? "",
-          deadline: editing.deadline ?? "",
-          internalDeadline: editing.internalDeadline ?? "",
-          progress: editing.progress,
-          description: editing.description ?? "",
-        }
-      : EMPTY_FORM,
-  });
-
-  const clientOptions = useMemo(() => {
-    const list = options.clients.map((client) => ({
-      value: client.uuid,
-      label: client.name,
-    }));
-
-    if (
-      isEdit &&
-      !list.some((option) => option.value === editing.client.uuid)
-    ) {
-      list.push({
-        value: editing.client.uuid,
-        label: `${editing.client.name} (inactive)`,
-      });
-    }
-
-    return list;
-  }, [options.clients, isEdit, editing]);
-
-  const leadOptions = useMemo(() => {
-    const list = [
-      {
-        value: NO_LEAD,
-        label: "Unassigned",
-      },
-      ...options.projectLeads.map((lead) => ({
-        value: lead.uuid,
-        label: lead.fullName,
-      })),
-    ];
-
-    const current = editing?.projectLead;
-
-    if (
-      current &&
-      !list.some((option) => option.value === current.uuid)
-    ) {
-      list.push({
-        value: current.uuid,
-        label: `${current.fullName} (no longer a lead)`,
-      });
-    }
-
-    return list;
-  }, [options.projectLeads, editing]);
-
-  const noClients = clientOptions.length === 0;
-
-  const onSubmit = async (values) => {
-    const payload = {
-      ...values,
-      progress: Number(values.progress),
-      projectLeadUuid:
-        values.projectLeadUuid === NO_LEAD
-          ? null
-          : values.projectLeadUuid,
-    };
-
-    try {
-      const res = isEdit
-        ? await updateProject(editing.uuid, payload)
-        : await createProject(payload);
-
-      showToast.success(`${res.message}.`);
-
-      onSaved();
-    } catch (error) {
-      applyServerErrors(error, setError);
-
-      showToast.error(
-        getErrorMessage(
-          error,
-          `Couldn't ${isEdit ? "update" : "create"} project.`,
-        ),
-      );
-    }
-  };
-
-  return (
-    /* MODAL BACKDROP */
-    <div
-      className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-slate-950/70 p-4 backdrop-blur-sm"
-      onClick={onCancel}
-    >
-      {/* MODAL CONTAINER + FORM */}
-      <form
-        noValidate
-        onSubmit={handleSubmit(onSubmit)}
-        onClick={(event) => event.stopPropagation()}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="project-modal-title"
-        className="my-auto flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-[24px] border border-slate-200 bg-white shadow-[0_25px_80px_rgba(2,6,23,0.35)]"
-      >
-        {/* STANDARDIZED MODAL HEADER */}
-        <div className="relative shrink-0 overflow-hidden bg-gradient-to-br from-[#080d25] via-[#0b1734] to-[#1b2052] px-6 py-6 sm:px-8">
-          <div className="pointer-events-none absolute -right-16 -top-24 h-64 w-64 rounded-full border border-white/10" />
-          <div className="pointer-events-none absolute -right-8 -top-16 h-48 w-48 rounded-full border border-white/10" />
-          <div className="pointer-events-none absolute right-0 top-0 h-64 w-64 bg-blue-500/10 blur-3xl" />
-
-          <div className="relative z-10 flex items-start justify-between gap-4">
-            <div className="min-w-0">
-              <span className="inline-flex items-center rounded-full border border-blue-300/20 bg-blue-400/10 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.22em] text-blue-200">
-                PROJECT MANAGEMENT
-              </span>
-
-              <h2
-                id="project-modal-title"
-                className="mt-3 text-2xl font-bold tracking-tight text-white sm:text-[28px]"
-              >
-                {isEdit
-                  ? `Edit Project — ${editing.name}`
-                  : "Create Project"}
-              </h2>
-
-              <p className="mt-2 text-sm leading-6 text-slate-300">
-                {isEdit
-                  ? "Update project information, planning and delivery details."
-                  : "Set up project information, client assignment, timelines and planning details."}
-              </p>
-            </div>
-
-            <button
-              type="button"
-              onClick={onCancel}
-              disabled={isSubmitting}
-              aria-label="Close project form"
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/20 bg-white/10 text-xl leading-none text-white transition hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              ×
-            </button>
-          </div>
-        </div>
-
-        {/* MODAL FORM BODY */}
-        <div className="overflow-y-auto p-6 sm:p-8">
-          {noClients && (
-            <div className="mb-5 flex items-start gap-2 rounded-lg border border-cm-warning-600/30 bg-cm-warning-100 p-3 text-sm text-cm-warning-600">
-              <AlertTriangle
-                className="mt-0.5 h-4 w-4 shrink-0"
-                aria-hidden="true"
-              />
-
-              No active clients yet — add a client in Client Management first.
-            </div>
-          )}
-
-          <fieldset
-            disabled={isSubmitting}
-            className="flex flex-col gap-4"
-          >
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              <Input
-                label="Project Name"
-                required
-                error={errors.name?.message}
-                {...register("name", {
-                  required: "Project name is required",
-                  minLength: {
-                    value: 2,
-                    message: "Project name is too short",
-                  },
-                  maxLength: {
-                    value: 255,
-                    message: "Max 255 characters",
-                  },
-                })}
-              />
-
-              <Select
-                label="Client"
-                required
-                placeholder="Select client…"
-                options={clientOptions}
-                error={errors.clientUuid?.message}
-                {...register("clientUuid", {
-                  required: "Select a client",
-                })}
-              />
-
-              <Select
-                label="Project Lead"
-                options={leadOptions}
-                error={errors.projectLeadUuid?.message}
-                {...register("projectLeadUuid")}
-              />
-
-              <Select
-                label="Project Tier"
-                options={TIERS.map((tier) => ({
-                  value: tier,
-                  label: tier,
-                }))}
-                error={errors.tier?.message}
-                {...register("tier")}
-              />
-
-              <Select
-                label="Status"
-                options={STATUSES.map((status) => ({
-                  value: status,
-                  label: status,
-                }))}
-                helperText="Completed sets progress to 100%."
-                error={errors.status?.message}
-                {...register("status", {
-                  onChange: (event) => {
-                    if (event.target.value === "Completed") {
-                      setValue("progress", 100, {
-                        shouldValidate: true,
-                      });
-                    }
-                  },
-                })}
-              />
-
-              <Input
-                label="Progress (%)"
-                type="number"
-                min="0"
-                max="100"
-                step="1"
-                error={errors.progress?.message}
-                {...register("progress", {
-                  validate: (value) =>
-                    (Number.isInteger(Number(value)) &&
-                      Number(value) >= 0 &&
-                      Number(value) <= 100) ||
-                    "Enter a whole number from 0 to 100",
-                })}
-              />
-
-              <Input
-                label="Start Date"
-                type="date"
-                error={errors.startDate?.message}
-                {...register("startDate")}
-              />
-
-              <Input
-                label="Client Deadline"
-                type="date"
-                error={errors.deadline?.message}
-                {...register("deadline", {
-                  validate: (value, all) =>
-                    !value ||
-                    !all.startDate ||
-                    value >= all.startDate ||
-                    "Deadline can't be before the start date",
-                })}
-              />
-
-              <Input
-                label="Internal Deadline"
-                type="date"
-                helperText="Team target — on or before the client deadline."
-                error={errors.internalDeadline?.message}
-                {...register("internalDeadline", {
-                  validate: (value, all) => {
-                    if (!value) return true;
-
-                    if (all.startDate && value < all.startDate) {
-                      return "Can't be before the start date";
-                    }
-
-                    if (all.deadline && value > all.deadline) {
-                      return "Should be on or before the client deadline";
-                    }
-
-                    return true;
-                  },
-                })}
-              />
-            </div>
-
-            <Input
-              label="Description (optional)"
-              placeholder="Scope, goals, notes…"
-              error={errors.description?.message}
-              {...register("description", {
-                maxLength: {
-                  value: 5000,
-                  message: "Max 5000 characters",
-                },
-              })}
-            />
-          </fieldset>
-
-          {/* MODAL ACTIONS */}
-          <div className="mt-6 flex justify-end gap-3 border-t border-cm-border pt-4">
-            <Button
-              type="button"
-              variant="outline"
-              disabled={isSubmitting}
-              onClick={onCancel}
-            >
-              Cancel
-            </Button>
-
-            <Button
-              type="submit"
-              loading={isSubmitting}
-              disabled={noClients}
-            >
-              {isEdit ? "Save Changes" : "Create Project"}
-            </Button>
-          </div>
-        </div>
-      </form>
-    </div>
-  );
-}
-
-// ---------------------------------------------------------------------------
 // Details panel (the 12 sections fill in as those modules get built)
 // ---------------------------------------------------------------------------
 
@@ -531,8 +143,15 @@ function ProjectDetails({ project, onClose }) {
     Overview: project.description,
     Client: [
       project.client.name,
-      project.client.contactPerson,
       project.client.email,
+      project.coordinatorName &&
+        `Coordinator: ${[
+          project.coordinatorName,
+          project.coordinatorPhone,
+          project.coordinatorEmail,
+        ]
+          .filter(Boolean)
+          .join(", ")}`,
     ]
       .filter(Boolean)
       .join(" · "),
@@ -546,7 +165,7 @@ function ProjectDetails({ project, onClose }) {
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <p className="text-xs text-cm-text-muted">
-            {shortId(project.uuid)}
+            {projectCode(project)}
           </p>
 
           <h2 className="mt-1 text-lg font-semibold text-cm-text">
@@ -648,6 +267,7 @@ function ProjectManagement() {
   const [options, setOptions] = useState({
     clients: [],
     projectLeads: [],
+    projectTypes: [],
   });
 
   const [isLoading, setIsLoading] = useState(true);
@@ -775,6 +395,9 @@ function ProjectManagement() {
 
       return [
         project.name,
+        project.code,
+        project.projectType,
+        project.coordinatorName,
         project.client.name,
         project.projectLead?.fullName,
         project.status,
@@ -788,10 +411,10 @@ function ProjectManagement() {
   const columns = [
     {
       key: "id",
-      header: "Project ID",
+      header: "Code",
       render: (row) => (
-        <span className="text-xs text-cm-text-muted">
-          {shortId(row.uuid)}
+        <span className="whitespace-nowrap text-xs text-cm-text-muted">
+          {projectCode(row)}
         </span>
       ),
     },
@@ -979,7 +602,7 @@ function ProjectManagement() {
 
       {/* CREATE / EDIT PROJECT MODAL */}
       {form && (
-        <ProjectForm
+        <ProjectSetupForm
           key={formKey}
           editing={
             form.mode === "edit"
@@ -987,6 +610,7 @@ function ProjectManagement() {
               : null
           }
           options={options}
+          statuses={STATUSES}
           onSaved={handleSaved}
           onCancel={() => setForm(null)}
         />
@@ -1015,7 +639,7 @@ function ProjectManagement() {
             <TableSearch
               value={search}
               onChange={setSearch}
-              placeholder="Search project, client, lead or status…"
+              placeholder="Search name, code, client, lead or status…"
             />
 
             <div
