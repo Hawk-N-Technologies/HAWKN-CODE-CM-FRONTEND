@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import axios from "axios";
+import ProjectSteps from "../../components/client/ProjectSteps";
 import {
   BriefcaseBusiness,
   CalendarDays,
@@ -332,6 +333,9 @@ function ProjectDetailsModal({ project, onClose, onViewDocument }) {
             />
           </div>
         </section>
+
+        {/* P10: the client's own status steps (only if the project has any) */}
+        <ProjectSteps projectUuid={project.uuid} />
 
         {/* Business Requirement Document */}
         <section className="mt-6">

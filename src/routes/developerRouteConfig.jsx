@@ -11,8 +11,10 @@ import {
   CalendarArrowDownIcon,
   BookOpenCheck,
   LayoutGrid,
+  Trophy,
 } from "lucide-react";
 const I = {
+  bestPerformers: <Trophy aria-hidden="true" />,
   overview: <LayoutDashboard aria-hidden="true" />,
   projects: <FolderKanban aria-hidden="true" />,
   allProjects: <LayoutGrid aria-hidden="true" />,
@@ -60,6 +62,11 @@ export const DEVELOPER_NAV_SECTIONS = [
         icon: I.notifications,
       },
       { label: "SOPs", path: "/developer/sops", icon: I.sops },
+      {
+        label: "Best Performers",
+        path: "/developer/best-performers",
+        icon: I.bestPerformers,
+      },
 
       {
         label: "My Attendance",

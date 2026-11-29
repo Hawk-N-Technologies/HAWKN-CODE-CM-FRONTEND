@@ -11,10 +11,12 @@ import {
   Gauge,
   Bug,
   BookOpenCheck,
+  Trophy,
 } from "lucide-react";
 import { ROLES } from "../constants/roles";
 
 const ICONS = {
+  bestPerformers: <Trophy aria-hidden="true" />,
   overview: <LayoutDashboard aria-hidden="true" />,
   projects: <FolderKanban aria-hidden="true" />,
   planning: <ClipboardList aria-hidden="true" />,
@@ -89,6 +91,11 @@ const PROJECT_LEAD_NAV_SECTIONS = [
         icon: ICONS.progress,
       },
       { label: "SOPs", path: "/project-lead/sops", icon: ICONS.sops },
+      {
+        label: "Best Performers",
+        path: "/project-lead/best-performers",
+        icon: ICONS.bestPerformers,
+      },
     ],
   },
 ];

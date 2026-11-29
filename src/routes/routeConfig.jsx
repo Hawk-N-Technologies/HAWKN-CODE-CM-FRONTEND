@@ -26,11 +26,13 @@ import {
   NotebookIcon,
   TestTube2,
   Bug,
+  Trophy,
 } from "lucide-react";
 
 import { ROLES } from "../constants/roles";
 const ICONS = {
   overview: <LayoutDashboard aria-hidden="true" />,
+  bestPerformers: <Trophy aria-hidden="true" />,
   company: <Building2 aria-hidden="true" />,
   policy: <FileText aria-hidden="true" />,
   roles: <UsersRound aria-hidden="true" />,
@@ -115,6 +117,11 @@ const ADMIN_NAV_SECTIONS = [
       },
       { label: "SOPs", path: "/admin/sops", icon: ICONS.sop },
       {
+        label: "Best Performers",
+        path: "/admin/best-performers",
+        icon: ICONS.bestPerformers,
+      },
+      {
         label: "Operations",
         path: "/admin/operations",
         icon: ICONS.operations,
@@ -181,6 +188,11 @@ const HR_NAV_SECTIONS = [
       },
       { label: "SOPs", path: "/hr/sops", icon: ICONS.sop },
       {
+        label: "Best Performers",
+        path: "/hr/best-performers",
+        icon: ICONS.bestPerformers,
+      },
+      {
         label: "Notifications",
         path: "/hr/notifications",
         icon: ICONS.notifications,
@@ -212,6 +224,11 @@ const BD_NAV_SECTIONS = [
       { label: "Projects", path: "/bd/projects", icon: ICONS.projects },
       { label: "BRD", path: "/bd/brd", icon: ICONS.brd },
       { label: "SOPs", path: "/bd/sops", icon: ICONS.sop },
+      {
+        label: "Best Performers",
+        path: "/bd/best-performers",
+        icon: ICONS.bestPerformers,
+      },
       {
         label: "Notifications",
         path: "/bd/notifications",

@@ -102,6 +102,7 @@ import BRDUpload from "../pages/bd/BRDUpload";
 import BDProjectManagement from "../pages/bd/ProjectManagement";
 import AdminBRDApproval from "../pages/admin/AdminBRDApproval";
 import ProjectLeadRoute from "./ProjectLeadRoute";
+import BestPerformers from "../pages/common/BestPerformers";
 import Bugs from "../pages/projectLead/Bugs";
 import ManualAttendance from "../pages/hr/ManualAttendance";
 
@@ -129,6 +130,7 @@ function AppRoutes() {
         <Route element={<RoleRoute allowedRoles={[ROLES.ADMIN]} />}>
           <Route element={<DashboardLayout sections={ADMIN_NAV_SECTIONS} />}>
             <Route path="/admin/dashboard" element={<AdminDashboard />} />
+            <Route path="/admin/best-performers" element={<BestPerformers />} />
             <Route
               path="/admin/company-profile"
               element={<AdminCompanyProfile />}
@@ -177,6 +179,7 @@ function AppRoutes() {
         <Route element={<RoleRoute allowedRoles={[HR_ROLE]} />}>
           <Route element={<DashboardLayout sections={HR_NAV_SECTIONS} />}>
             <Route path="/hr/dashboard" element={<HRDashboard />} />
+            <Route path="/hr/best-performers" element={<BestPerformers />} />
             <Route path="/hr/employees" element={<HREmployees />} />
             <Route path="/hr/my-attendance" element={<AttendanceMonthly />} />
             <Route path="/hr/leave" element={<LeaveRequest />} />
@@ -207,6 +210,7 @@ function AppRoutes() {
         <Route element={<RoleRoute allowedRoles={[ROLES.BD]} />}>
           <Route element={<DashboardLayout sections={BD_NAV_SECTIONS} />}>
             <Route path="/bd/dashboard" element={<BDDashboard />} />
+            <Route path="/bd/best-performers" element={<BestPerformers />} />
             <Route path="/bd/clients" element={<BDClient />} />
             <Route path="/bd/projects" element={<BDProjectManagement />} />
             <Route path="/bd/notifications" element={<BDNotifications />} />
@@ -256,6 +260,10 @@ function AppRoutes() {
             element={<DashboardLayout sections={DEVELOPER_NAV_SECTIONS} />}
           >
             <Route path="/developer/dashboard" element={<Dashboard />} />
+            <Route
+              path="/developer/best-performers"
+              element={<BestPerformers />}
+            />
             <Route path="/developer/projects" element={<MyProjects />} />{" "}
             <Route
               path="/developer/all-projects"
@@ -287,6 +295,7 @@ function AppRoutes() {
         >
           <Route element={<DashboardLayout sections={TESTER_NAV_SECTIONS} />}>
             <Route path="/tester/dashboard" element={<TESTDashboard />} />
+            <Route path="/tester/best-performers" element={<BestPerformers />} />
             <Route path="/tester/projects" element={<TESTAssignedProjects />} />
             <Route path="/tester/testing-queue" element={<TestingQueue />} />
             <Route path="/tester/phase-testing" element={<PhaseTesting />} />
@@ -315,6 +324,10 @@ function AppRoutes() {
             element={<ProjectLeadDashboard />}
           />
           <Route path="/project-lead/projects" element={<AssignedProjects />} />
+          <Route
+            path="/project-lead/best-performers"
+            element={<BestPerformers />}
+          />
           <Route path="/project-lead/planning" element={<ProjectPlanning />} />
           <Route path="/project-lead/team" element={<Team />} />
           <Route
