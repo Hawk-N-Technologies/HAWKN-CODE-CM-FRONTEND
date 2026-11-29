@@ -22,6 +22,7 @@ import { showToast } from "../../components/common/Toast";
 import { getErrorMessage } from "../../services/payrollService";
 import ProjectSetupForm from "../../components/projects/ProjectSetupForm";
 import ProjectStatusPanel from "../../components/projects/ProjectStatusPanel";
+import ProjectResourcesPanel from "../../components/projects/ProjectResourcesPanel";
 import {
   deleteProject,
   getProjectOptions,
@@ -140,7 +141,6 @@ const DETAIL_SECTIONS = [
   "Client",
   "Team",
   "Technology",
-  "Documents",
   "Deployment",
   "Phases",
   "Modules / Features",
@@ -170,7 +170,6 @@ function ProjectDetails({ project, onClose, onEdit, onProgressChange }) {
     Team: project.projectLead ? `Lead: ${project.projectLead.fullName}` : null,
     Technology: project.projectType || null,
     Deployment: project.serverUrl || null,
-    Documents: project.githubRepos || null,
   };
 
   return (
@@ -240,6 +239,10 @@ function ProjectDetails({ project, onClose, onEdit, onProgressChange }) {
             projectStatus={project.status}
             onProgressChange={onProgressChange}
           />
+
+          {/* P9: repositories, documents, credentials */}
+          <h4 className="mb-3 mt-5 text-sm font-bold text-slate-900">Resources</h4>
+          <ProjectResourcesPanel projectUuid={project.uuid} />
         </div>
         <div className="grid grid-cols-1 gap-3 bg-slate-50/70 px-5 pb-6 sm:grid-cols-2 sm:px-8">
           {DETAIL_SECTIONS.map((item) => (

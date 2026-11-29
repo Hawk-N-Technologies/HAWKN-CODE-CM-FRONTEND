@@ -16,6 +16,11 @@ import {
   getMyProjects,
 } from "../../services/developerProjectService";
 import { getProjectTeam } from "../../services/projectLeadTeamService";
+import ProjectStatusPanel from "../../components/projects/ProjectStatusPanel";
+import {
+  getLeadStatuses,
+  setLeadStatusDone,
+} from "../../services/leadStatusService";
 import DataTable from "../../components/tables/DataTable";
 import TableSearch from "../../components/tables/TableSearch";
 
@@ -116,7 +121,7 @@ function DetailMetric({ icon: Icon, label, value }) {
   );
 }
 
-function ProjectDetailsModal({ project, onClose }) {
+function ProjectDetailsModal({ project, onClose, onProgressChange }) {
   useEffect(() => {
     if (!project) return undefined;
 
@@ -227,6 +232,21 @@ function ProjectDetailsModal({ project, onClose }) {
             />
           </div>
 
+          {/* P9: the lead ticks this project's internal statuses */}
+          <div className="mt-5">
+            <h3 className="mb-3 text-sm font-bold text-slate-800">
+              Status checklist
+            </h3>
+            <ProjectStatusPanel
+              projectUuid={project.uuid}
+              projectStatus={project.status}
+              kinds={["internal"]}
+              loadStatuses={getLeadStatuses}
+              toggleStatus={setLeadStatusDone}
+              onProgressChange={onProgressChange}
+            />
+          </div>
+
           {/* Progress Section */}
           <div className="mt-5 rounded-xl border border-slate-200 bg-slate-50 p-4">
             <div className="mb-3 flex items-center justify-between gap-3">
@@ -295,7 +315,8 @@ function AssignedProjects() {
 
         setProjects(
           list.map((project, index) => ({
-            id: shortId(project.uuid),
+            // Real project code (P7); the UUID-based ID only as a fallback
+            id: project.code || shortId(project.uuid),
             uuid: project.uuid,
             name: project.name,
             client: project.client?.name || "—",
@@ -589,6 +610,17 @@ function AssignedProjects() {
       <ProjectDetailsModal
         project={selected}
         onClose={() => setSelected(null)}
+        onProgressChange={({ progress }) => {
+          // Internal statuses decide progress; show the new % straight away
+          if (progress === undefined || !selected) return;
+          const uuid = selected.uuid;
+          setProjects((list) =>
+            list.map((item) => (item.uuid === uuid ? { ...item, progress } : item)),
+          );
+          setSelected((current) =>
+            current?.uuid === uuid ? { ...current, progress } : current,
+          );
+        }}
       />
     </div>
   );

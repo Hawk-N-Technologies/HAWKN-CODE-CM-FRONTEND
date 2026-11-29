@@ -82,3 +82,91 @@ export async function setStatusDone(projectUuid, statusUuid, isDone) {
 export async function deleteProject(uuid) {
   await axios.delete(`${BASE}/${uuid}`, config);
 }
+
+// ---------------------------------------------------------------------------
+// P9 — documents
+// ---------------------------------------------------------------------------
+
+export async function listDocuments(projectUuid) {
+  const res = await axios.get(`${BASE}/${projectUuid}/documents`, config);
+  return res.data.data;
+}
+
+// files: File[]; names: string[] (same order, "" = use the file name)
+export async function uploadDocuments(projectUuid, files, names = []) {
+  const form = new FormData();
+  files.forEach((file) => form.append("files", file));
+  form.append("names", JSON.stringify(names));
+  const res = await axios.post(`${BASE}/${projectUuid}/documents`, form, {
+    ...config,
+    transformRequest: [(data) => data],
+  });
+  return res.data;
+}
+
+// Downloads through the login cookie, then saves with the original file name
+export async function downloadDocument(projectUuid, document) {
+  const res = await axios.get(
+    `${BASE}/${projectUuid}/documents/${document.uuid}/download`,
+    { ...config, responseType: "blob" },
+  );
+  const url = URL.createObjectURL(res.data);
+  const link = window.document.createElement("a");
+  link.href = url;
+  link.download = document.fileName || document.name;
+  window.document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+export async function deleteDocument(projectUuid, documentUuid) {
+  const res = await axios.delete(
+    `${BASE}/${projectUuid}/documents/${documentUuid}`,
+    config,
+  );
+  return res.data;
+}
+
+// ---------------------------------------------------------------------------
+// P9 — credentials (secrets only come back from revealCredential)
+// ---------------------------------------------------------------------------
+
+// { enabled, problem, types, credentials: [{ uuid, type, label, addedBy, addedAt }] }
+export async function listCredentials(projectUuid) {
+  const res = await axios.get(`${BASE}/${projectUuid}/credentials`, config);
+  return res.data.data;
+}
+
+export async function addCredential(projectUuid, credential) {
+  const res = await axios.post(
+    `${BASE}/${projectUuid}/credentials`,
+    credential,
+    config,
+  );
+  return res.data;
+}
+
+// Admin only, with their own password again → { host, username, password, notes, ... }
+export async function revealCredential(projectUuid, credentialUuid, password) {
+  const res = await axios.post(
+    `${BASE}/${projectUuid}/credentials/${credentialUuid}/reveal`,
+    { password },
+    config,
+  );
+  return res.data.data;
+}
+
+export async function deleteCredential(projectUuid, credentialUuid) {
+  const res = await axios.delete(
+    `${BASE}/${projectUuid}/credentials/${credentialUuid}`,
+    config,
+  );
+  return res.data;
+}
+
+// Admin only: [{ action, credential, user, ipAddress, at }]
+export async function getCredentialLog(projectUuid) {
+  const res = await axios.get(`${BASE}/${projectUuid}/credentials/log`, config);
+  return res.data.data;
+}

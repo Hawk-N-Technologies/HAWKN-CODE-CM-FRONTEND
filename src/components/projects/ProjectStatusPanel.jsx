@@ -11,6 +11,9 @@ import { getProject, setStatusDone } from "../../services/projectService";
  *
  *   onProgressChange({ progress, clientProgress }) — after every tick, so
  *   the panel header and the list can show the new %.
+ *
+ * P9: kinds / loadStatuses / toggleStatus let the project lead's page show
+ * only the internal list through the lead endpoints.
  */
 
 const BLOCKS = [
@@ -69,27 +72,35 @@ function CheckRow({ label, done, busy, disabled, onToggle, small }) {
   );
 }
 
-export default function ProjectStatusPanel({ projectUuid, projectStatus, onProgressChange }) {
+const defaultLoad = async (projectUuid) => (await getProject(projectUuid)).statuses;
+
+export default function ProjectStatusPanel({
+  projectUuid,
+  projectStatus,
+  onProgressChange,
+  kinds = ["client", "internal"],
+  loadStatuses = defaultLoad,
+  toggleStatus = setStatusDone,
+}) {
   const [statuses, setStatuses] = useState(null);
   const [state, setState] = useState("loading"); // loading | ready | error
   const [busyUuid, setBusyUuid] = useState(null);
 
   const load = useCallback(async () => {
     try {
-      const project = await getProject(projectUuid);
-      setStatuses(project.statuses);
+      setStatuses(await loadStatuses(projectUuid));
       setState("ready");
     } catch {
       setState("error");
     }
-  }, [projectUuid]);
+  }, [projectUuid, loadStatuses]);
 
   useEffect(() => {
     let active = true;
-    getProject(projectUuid)
-      .then((project) => {
+    loadStatuses(projectUuid)
+      .then((fresh) => {
         if (!active) return;
-        setStatuses(project.statuses);
+        setStatuses(fresh);
         setState("ready");
       })
       .catch(() => {
@@ -98,24 +109,27 @@ export default function ProjectStatusPanel({ projectUuid, projectStatus, onProgr
     return () => {
       active = false;
     };
-  }, [projectUuid]);
+  }, [projectUuid, loadStatuses]);
 
   const toggle = async (statusUuid, nextDone) => {
     setBusyUuid(statusUuid);
     try {
-      const res = await setStatusDone(projectUuid, statusUuid, nextDone);
+      const res = await toggleStatus(projectUuid, statusUuid, nextDone);
       const fresh = res.data;
       setStatuses(fresh);
 
       // Same rule as the server: internal list → progress (Completed = 100%)
-      onProgressChange?.({
-        progress: fresh.internal.total
+      const change = {
+        progress: fresh.internal?.total
           ? projectStatus === "Completed"
             ? 100
             : fresh.internal.percent
           : undefined,
-        clientProgress: fresh.client.total ? fresh.client.percent : null,
-      });
+      };
+      if (fresh.client) {
+        change.clientProgress = fresh.client.total ? fresh.client.percent : null;
+      }
+      onProgressChange?.(change);
     } catch (error) {
       showToast.error(getErrorMessage(error, "Couldn't update the status."));
     } finally {
@@ -151,8 +165,13 @@ export default function ProjectStatusPanel({ projectUuid, projectStatus, onProgr
   }
 
   return (
-    <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-      {BLOCKS.map(({ kind, title, hint }) => {
+    <div
+      className={[
+        "grid grid-cols-1 gap-3",
+        kinds.length > 1 ? "lg:grid-cols-2" : "",
+      ].join(" ")}
+    >
+      {BLOCKS.filter(({ kind }) => kinds.includes(kind)).map(({ kind, title, hint }) => {
         const block = statuses[kind];
 
         return (
