@@ -63,6 +63,22 @@ export async function updateProject(uuid, payload) {
 }
 
 // Only Planning / Cancelled projects can be deleted
+// One project with its client / internal status lists (P8)
+export async function getProject(uuid) {
+  const res = await axios.get(`${BASE}/${uuid}`, config);
+  return res.data.data;
+}
+
+// Tick / untick a status → fresh { client, internal } lists with their %
+export async function setStatusDone(projectUuid, statusUuid, isDone) {
+  const res = await axios.patch(
+    `${BASE}/${projectUuid}/statuses/${statusUuid}`,
+    { isDone },
+    config,
+  );
+  return res.data;
+}
+
 export async function deleteProject(uuid) {
   await axios.delete(`${BASE}/${uuid}`, config);
 }

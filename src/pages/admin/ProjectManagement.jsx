@@ -21,6 +21,7 @@ import TableSearch from "../../components/tables/TableSearch";
 import { showToast } from "../../components/common/Toast";
 import { getErrorMessage } from "../../services/payrollService";
 import ProjectSetupForm from "../../components/projects/ProjectSetupForm";
+import ProjectStatusPanel from "../../components/projects/ProjectStatusPanel";
 import {
   deleteProject,
   getProjectOptions,
@@ -149,7 +150,7 @@ const DETAIL_SECTIONS = [
   "Delivery",
 ];
 
-function ProjectDetails({ project, onClose, onEdit }) {
+function ProjectDetails({ project, onClose, onEdit, onProgressChange }) {
   const filled = {
     Overview: project.description,
     Client: [
@@ -179,6 +180,7 @@ function ProjectDetails({ project, onClose, onEdit }) {
       title="Project details"
       description="Project overview, ownership and delivery timeline."
       icon={Eye}
+      eyebrow="PROJECT MANAGEMENT"
       size="xl"
     >
       <div className="max-h-[min(62vh,620px)] overflow-y-auto overscroll-contain bg-slate-50/70">
@@ -229,6 +231,15 @@ function ProjectDetails({ project, onClose, onEdit }) {
               </p>
             </div>
           ))}
+        </div>
+        {/* P8: client + internal statuses — tick to mark done */}
+        <div className="bg-slate-50/70 px-5 pt-5 pb-3 sm:px-8">
+          <h4 className="mb-3 text-sm font-bold text-slate-900">Statuses</h4>
+          <ProjectStatusPanel
+            projectUuid={project.uuid}
+            projectStatus={project.status}
+            onProgressChange={onProgressChange}
+          />
         </div>
         <div className="grid grid-cols-1 gap-3 bg-slate-50/70 px-5 pb-6 sm:grid-cols-2 sm:px-8">
           {DETAIL_SECTIONS.map((item) => (
@@ -381,6 +392,18 @@ function ProjectManagement() {
   const reload = () => {
     setLoadError(null);
     setReloadKey((key) => key + 1);
+  };
+
+  // P8: a status was ticked → show the new % without reloading the list
+  const applyProgressChange = (uuid, { progress, clientProgress }) => {
+    const patch = { clientProgress };
+    if (progress !== undefined) patch.progress = progress;
+    setProjects((list) =>
+      list.map((item) => (item.uuid === uuid ? { ...item, ...patch } : item)),
+    );
+    setSelected((current) =>
+      current?.uuid === uuid ? { ...current, ...patch } : current,
+    );
   };
 
   const openForm = (next) => {
@@ -639,6 +662,9 @@ function ProjectManagement() {
         <ProjectDetails
           project={selected}
           onClose={() => setSelected(null)}
+          onProgressChange={(change) =>
+            applyProgressChange(selected.uuid, change)
+          }
           onEdit={() => {
             const project = selected;
             setSelected(null);

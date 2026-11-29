@@ -10,10 +10,12 @@ import {
   CalendarCheck,
   CalendarArrowDownIcon,
   BookOpenCheck,
+  LayoutGrid,
 } from "lucide-react";
 const I = {
   overview: <LayoutDashboard aria-hidden="true" />,
   projects: <FolderKanban aria-hidden="true" />,
+  allProjects: <LayoutGrid aria-hidden="true" />,
   tasks: <ListTodo aria-hidden="true" />,
   attendance: <CalendarCheck aria-hidden="true" />,
   kanban: <KanbanSquare aria-hidden="true" />,
@@ -34,6 +36,11 @@ export const DEVELOPER_NAV_SECTIONS = [
     title: "Development",
     items: [
       { label: "My Projects", path: "/developer/projects", icon: I.projects },
+      {
+        label: "All Projects",
+        path: "/developer/all-projects",
+        icon: I.allProjects,
+      },
       { label: "My Tasks", path: "/developer/tasks", icon: I.tasks },
       { label: "Kanban Board", path: "/developer/kanban", icon: I.kanban },
       {
