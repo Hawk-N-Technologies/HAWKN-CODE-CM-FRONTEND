@@ -15,6 +15,7 @@ import TableSearch from "../../components/tables/TableSearch";
 import { showToast } from "../../components/common/Toast";
 import { getErrorMessage } from "../../services/payrollService";
 import ProjectSetupForm from "../../components/projects/ProjectSetupForm";
+import ProjectStatusPanel from "../../components/projects/ProjectStatusPanel";
 import {
   deleteProject,
   getProjectOptions,
@@ -138,7 +139,7 @@ const DETAIL_SECTIONS = [
   "Delivery",
 ];
 
-function ProjectDetails({ project, onClose }) {
+function ProjectDetails({ project, onClose, onProgressChange }) {
   const filled = {
     Overview: project.description,
     Client: [
@@ -217,6 +218,16 @@ function ProjectDetails({ project, onClose }) {
             </p>
           </div>
         ))}
+      </div>
+
+      {/* P8: client + internal statuses — tick to mark done */}
+      <div className="mt-5">
+        <p className="mb-3 text-sm font-medium text-cm-text">Statuses</p>
+        <ProjectStatusPanel
+          projectUuid={project.uuid}
+          projectStatus={project.status}
+          onProgressChange={onProgressChange}
+        />
       </div>
 
       <div className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -318,6 +329,18 @@ function ProjectManagement() {
     setIsLoading(true);
     setLoadError(null);
     setReloadKey((key) => key + 1);
+  };
+
+  // P8: a status was ticked → show the new % without reloading the list
+  const applyProgressChange = (uuid, { progress, clientProgress }) => {
+    const patch = { clientProgress };
+    if (progress !== undefined) patch.progress = progress;
+    setProjects((list) =>
+      list.map((item) => (item.uuid === uuid ? { ...item, ...patch } : item)),
+    );
+    setSelected((current) =>
+      current?.uuid === uuid ? { ...current, ...patch } : current,
+    );
   };
 
   const openForm = (next) => {
@@ -621,6 +644,9 @@ function ProjectManagement() {
         <ProjectDetails
           project={selected}
           onClose={() => setSelected(null)}
+          onProgressChange={(change) =>
+            applyProgressChange(selected.uuid, change)
+          }
         />
       )}
 

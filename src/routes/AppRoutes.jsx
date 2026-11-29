@@ -55,6 +55,7 @@ import ProjectProgress from "../pages/projectLead/ProjectProgress";
 import { DEVELOPER_NAV_SECTIONS } from "./developerRouteConfig";
 import Dashboard from "../pages/developer/Dashboard";
 import MyProjects from "../pages/developer/MyProjects";
+import ProjectsBoard from "../pages/developer/ProjectsBoard";
 import MyTasks from "../pages/developer/MyTasks";
 import DEVKanbanBoard from "../pages/developer/KanbanBoard";
 import DevelopmentProgress from "../pages/developer/DevelopmentProgress";
@@ -256,6 +257,10 @@ function AppRoutes() {
           >
             <Route path="/developer/dashboard" element={<Dashboard />} />
             <Route path="/developer/projects" element={<MyProjects />} />{" "}
+            <Route
+              path="/developer/all-projects"
+              element={<ProjectsBoard />}
+            />
             <Route
               path="/developer/my-attendance"
               element={<AttendanceMonthly />}

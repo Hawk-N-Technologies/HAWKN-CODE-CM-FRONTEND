@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { useForm } from "react-hook-form";
 import {
@@ -19,8 +19,11 @@ import { getErrorMessage, getFieldErrors } from "../../services/payrollService";
 import {
   addProjectType,
   createProject,
+  getProject,
   updateProject,
 } from "../../services/projectService";
+import StatusListEditor from "./StatusListEditor";
+import { toEditorList, toPayloadList, validateList } from "./statusLists";
 
 /**
  * Project setup page (P7) — one form for Admin and BD, create + edit.
@@ -31,6 +34,10 @@ import {
  *
  * If the project's client / lead / type is no longer in the lists, it's still
  * shown (marked) so editing other fields doesn't silently change it.
+ *
+ * P8: client + internal status lists. On edit they're loaded from the server
+ * first; if that fails they're not sent, so the saved lists stay unchanged.
+ * Done states are never sent from here — only names and order.
  */
 
 const TIERS = ["Tier I", "Tier II", "Tier III"];
@@ -245,6 +252,41 @@ export default function ProjectSetupForm({
   const [brdFileError, setBrdFileError] = useState("");
   const [addedTypes, setAddedTypes] = useState([]);
 
+  // P8 status lists: "ready" = safe to send; edit starts "loading"
+  const [statusLists, setStatusLists] = useState({ client: [], internal: [] });
+  const [statusState, setStatusState] = useState(isEdit ? "loading" : "ready");
+  const [statusError, setStatusError] = useState("");
+
+  useEffect(() => {
+    if (!isEdit) return undefined;
+    let active = true;
+
+    getProject(editing.uuid)
+      .then((project) => {
+        if (!active) return;
+        setStatusLists({
+          client: toEditorList(project.statuses?.client),
+          internal: toEditorList(project.statuses?.internal),
+        });
+        setStatusState("ready");
+      })
+      .catch(() => {
+        if (active) setStatusState("error");
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [isEdit, editing?.uuid]);
+
+  const setList = (kind) => (next) => {
+    setStatusLists((current) => ({ ...current, [kind]: next }));
+    if (statusError) setStatusError("");
+  };
+
+  const hasInternalStatuses =
+    statusState === "ready" && statusLists.internal.length > 0;
+
   const {
     register,
     handleSubmit,
@@ -360,6 +402,22 @@ export default function ProjectSetupForm({
   const onSubmit = async (values) => {
     if (brdFileError) return;
 
+    if (statusState === "loading") {
+      showToast.error("Statuses are still loading — try again in a moment.");
+      return;
+    }
+
+    if (statusState === "ready") {
+      const problem =
+        validateList(statusLists.client, "Client statuses") ||
+        validateList(statusLists.internal, "Internal statuses");
+      if (problem) {
+        setStatusError(problem);
+        showToast.error(problem);
+        return;
+      }
+    }
+
     const payload = {
       ...values,
       code: values.code.trim().toUpperCase(),
@@ -377,6 +435,17 @@ export default function ProjectSetupForm({
     });
     if (brdFile) formData.append("brdFile", brdFile);
 
+    // Only when the lists were loaded (edit) or started empty (create)
+    if (statusState === "ready") {
+      formData.append(
+        "statuses",
+        JSON.stringify({
+          client: toPayloadList(statusLists.client),
+          internal: toPayloadList(statusLists.internal),
+        }),
+      );
+    }
+
     try {
       const res = isEdit
         ? await updateProject(editing.uuid, formData)
@@ -391,6 +460,8 @@ export default function ProjectSetupForm({
       onSaved();
     } catch (error) {
       applyServerErrors(error, setError);
+      const statusMessage = getFieldErrors(error)?.statuses;
+      if (statusMessage) setStatusError(statusMessage);
       showToast.error(
         getErrorMessage(
           error,
@@ -422,7 +493,7 @@ export default function ProjectSetupForm({
       >
         <fieldset
           disabled={isSubmitting}
-          className="flex flex-col gap-5 px-5 py-6 sm:px-8"
+          className="flex min-w-0 flex-col gap-5 px-5 py-6 sm:px-8"
         >
           {noClients && (
             <div className="flex items-start gap-2 rounded-xl border border-cm-warning-600/30 bg-cm-warning-100 p-3 text-sm text-cm-warning-600">
@@ -614,7 +685,60 @@ export default function ProjectSetupForm({
             </div>
           </Section>
 
-          {/* 4. STATUS */}
+          {/* 4. CLIENT + INTERNAL STATUSES (P8) */}
+          {statusState === "loading" && (
+            <Section title="Client & internal statuses">
+              <p className="text-sm text-slate-500">Loading statuses…</p>
+            </Section>
+          )}
+
+          {statusState === "error" && (
+            <Section title="Client & internal statuses">
+              <p className="text-sm text-cm-warning-600" role="alert">
+                Couldn't load this project's statuses. Saving now keeps them as
+                they are — reopen the form to edit them.
+              </p>
+            </Section>
+          )}
+
+          {statusState === "ready" && (
+            <>
+              <Section
+                title="Client statuses"
+                hint="Optional. The steps the client sees. % complete = finished steps ÷ all steps (a step with sub-statuses counts through them)."
+              >
+                <StatusListEditor
+                  label="Client"
+                  value={statusLists.client}
+                  onChange={setList("client")}
+                  suggestions={options.statusOptions?.client ?? []}
+                />
+              </Section>
+
+              <Section
+                title="Internal statuses"
+                hint="Optional. The team's own steps — they set the project progress. Tick them done from the project details."
+              >
+                <StatusListEditor
+                  label="Internal"
+                  value={statusLists.internal}
+                  onChange={setList("internal")}
+                  suggestions={options.statusOptions?.internal ?? []}
+                />
+              </Section>
+
+              {statusError && (
+                <p
+                  className="-mt-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700"
+                  role="alert"
+                >
+                  {statusError}
+                </p>
+              )}
+            </>
+          )}
+
+          {/* 5. STATUS */}
           <Section title="Status & progress">
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <Select
@@ -631,25 +755,36 @@ export default function ProjectSetupForm({
                 })}
               />
 
-              <Input
-                label="Progress (%)"
-                type="number"
-                min="0"
-                max="100"
-                step="1"
-                error={errors.progress?.message}
-                {...register("progress", {
-                  validate: (value) =>
-                    (Number.isInteger(Number(value)) &&
-                      Number(value) >= 0 &&
-                      Number(value) <= 100) ||
-                    "Enter a whole number from 0 to 100",
-                })}
-              />
+              {hasInternalStatuses ? (
+                <div className="flex flex-col gap-1.5">
+                  <span className="text-sm font-medium text-cm-text">
+                    Progress (%)
+                  </span>
+                  <p className="flex min-h-10 items-center rounded-cm-md border border-cm-border bg-cm-bg px-3 text-sm text-slate-600">
+                    Calculated from the internal statuses
+                  </p>
+                </div>
+              ) : (
+                <Input
+                  label="Progress (%)"
+                  type="number"
+                  min="0"
+                  max="100"
+                  step="1"
+                  error={errors.progress?.message}
+                  {...register("progress", {
+                    validate: (value) =>
+                      (Number.isInteger(Number(value)) &&
+                        Number(value) >= 0 &&
+                        Number(value) <= 100) ||
+                      "Enter a whole number from 0 to 100",
+                  })}
+                />
+              )}
             </div>
           </Section>
 
-          {/* 5. TECHNICAL RESOURCES */}
+          {/* 6. TECHNICAL RESOURCES */}
           <Section
             title="Technical resources"
             hint="Repositories and deployment information."
@@ -668,7 +803,8 @@ https://github.com/username/backend`}
                       .split(/\r?\n/)
                       .map((url) => url.trim())
                       .filter(Boolean);
-                    if (urls.length > 4) return "Maximum 4 GitHub links allowed";
+                    if (urls.length > 4)
+                      return "Maximum 4 GitHub links allowed";
                     const invalidUrl = urls.find(
                       (url) => !GITHUB_URL_PATTERN.test(url),
                     );
@@ -695,7 +831,7 @@ https://github.com/username/backend`}
             </div>
           </Section>
 
-          {/* 6. BRD */}
+          {/* 7. BRD */}
           <Section
             title="Business Requirements Document (BRD)"
             hint={
