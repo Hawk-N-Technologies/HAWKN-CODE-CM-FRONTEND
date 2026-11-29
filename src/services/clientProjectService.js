@@ -36,3 +36,12 @@ export function getErrorMessage(
 
   return error?.response?.data?.message || fallback;
 }
+// P10: the client's status steps for one of their projects (read-only)
+// → { client: { items, total, done, percent, current } }
+export async function getClientProjectSteps(projectUuid) {
+  const res = await axios.get(
+    `/api/client/projects/${projectUuid}/statuses`,
+    config,
+  );
+  return res.data.data;
+}

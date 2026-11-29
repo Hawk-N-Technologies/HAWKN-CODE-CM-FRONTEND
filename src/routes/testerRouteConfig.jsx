@@ -14,8 +14,10 @@ import {
   Bell,
   PackageCheck,
   BookOpenCheck,
+  Trophy,
 } from "lucide-react";
 const I = {
+  bestPerformers: <Trophy aria-hidden="true" />,
   overview: <LayoutDashboard aria-hidden="true" />,
   projects: <FolderKanban aria-hidden="true" />,
   queue: <ListChecks aria-hidden="true" />,
@@ -62,6 +64,11 @@ export const TESTER_NAV_SECTIONS = [
       },
       { label: "Delivery", path: "/tester/delivery", icon: I.delivery },
       { label: "SOPs", path: "/tester/sops", icon: I.sops },
+      {
+        label: "Best Performers",
+        path: "/tester/best-performers",
+        icon: I.bestPerformers,
+      },
       {
         label: "My Attendance",
         path: "/tester/attendance",
