@@ -17,13 +17,24 @@ import Select from "../common/Select";
 import { showToast } from "../common/Toast";
 import { getErrorMessage, getFieldErrors } from "../../services/payrollService";
 import {
+  addCredential,
   addProjectType,
   createProject,
   getProject,
   updateProject,
+  uploadDocuments,
 } from "../../services/projectService";
 import StatusListEditor from "./StatusListEditor";
 import { toEditorList, toPayloadList, validateList } from "./statusLists";
+import RepositoryListEditor from "./RepositoryListEditor";
+import { toRepoPayload, toRepoRows, validateRepoRows } from "./repositoryLists";
+import { CredentialFields, DocumentDrafts } from "./ResourceInputs";
+import {
+  DEFAULT_CREDENTIAL_TYPES,
+  checkCredential,
+  credentialPayload,
+  emptyCredential,
+} from "./resourceRules";
 
 /**
  * Project setup page (P7) — one form for Admin and BD, create + edit.
@@ -38,6 +49,10 @@ import { toEditorList, toPayloadList, validateList } from "./statusLists";
  * P8: client + internal status lists. On edit they're loaded from the server
  * first; if that fails they're not sent, so the saved lists stay unchanged.
  * Done states are never sent from here — only names and order.
+ *
+ * P9: GitHub repositories (name + link) are part of the project and saved
+ * with it. On CREATE, documents and credentials can be added too; they are
+ * saved right after the project. On edit they're managed from the details.
  */
 
 const TIERS = ["Tier I", "Tier II", "Tier III"];
@@ -56,7 +71,6 @@ const ALLOWED_BRD_MIME_TYPES = [
 const CODE_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]{1,29}$/;
 const PHONE_PATTERN = /^\+?[0-9][0-9\s()-]{5,18}[0-9]$/;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const GITHUB_URL_PATTERN = /^https:\/\/github\.com\/[^/\s]+(?:\/[^/\s]+)?\/?$/;
 
 const EMPTY_FORM = {
   name: "",
@@ -74,7 +88,6 @@ const EMPTY_FORM = {
   internalDeadline: "",
   status: "Planning",
   progress: 0,
-  githubRepos: "",
   serverUrl: "",
 };
 
@@ -95,7 +108,6 @@ function valuesFromProject(project) {
     internalDeadline: project.internalDeadline ?? "",
     status: project.status ?? "Planning",
     progress: project.progress ?? 0,
-    githubRepos: project.githubRepos ?? "",
     serverUrl: project.serverUrl ?? "",
   };
 }
@@ -257,6 +269,15 @@ export default function ProjectSetupForm({
   const [statusState, setStatusState] = useState(isEdit ? "loading" : "ready");
   const [statusError, setStatusError] = useState("");
 
+  // P9: repositories (sent with the project once loaded / on create)
+  const [repoRows, setRepoRows] = useState([]);
+  const [repoError, setRepoError] = useState("");
+
+  // P9 (create only): documents + credentials saved right after the project
+  const [documentDrafts, setDocumentDrafts] = useState([]);
+  const [credentialDrafts, setCredentialDrafts] = useState([]);
+  const [resourceError, setResourceError] = useState("");
+
   useEffect(() => {
     if (!isEdit) return undefined;
     let active = true;
@@ -268,6 +289,7 @@ export default function ProjectSetupForm({
           client: toEditorList(project.statuses?.client),
           internal: toEditorList(project.statuses?.internal),
         });
+        setRepoRows(toRepoRows(project.repositories));
         setStatusState("ready");
       })
       .catch(() => {
@@ -399,6 +421,46 @@ export default function ProjectSetupForm({
     if (brdInputRef.current) brdInputRef.current.value = "";
   };
 
+  const saveCreateExtras = async (projectUuid) => {
+    const problems = [];
+
+    if (documentDrafts.length) {
+      try {
+        await uploadDocuments(
+          projectUuid,
+          documentDrafts.map((draft) => draft.file),
+          documentDrafts.map((draft) => draft.name.trim()),
+        );
+      } catch (error) {
+        problems.push(`documents: ${getErrorMessage(error, "upload failed")}`);
+      }
+    }
+
+    let savedCredentials = 0;
+    for (const draft of credentialDrafts) {
+      try {
+        await addCredential(projectUuid, credentialPayload(draft));
+        savedCredentials += 1;
+      } catch (error) {
+        problems.push(`credential "${draft.label.trim()}": ${getErrorMessage(error, "not saved")}`);
+        // Same reason for the rest (e.g. vault switched off) — stop here
+        if (error?.response?.status === 503) break;
+      }
+    }
+
+    if (problems.length) {
+      showToast.warning(
+        `The project was saved, but some items weren't — ${problems.join("; ")}. Add them from the project details.`,
+        { autoClose: 9000 },
+      );
+    } else {
+      const parts = [];
+      if (documentDrafts.length) parts.push(`${documentDrafts.length} document${documentDrafts.length === 1 ? "" : "s"}`);
+      if (savedCredentials) parts.push(`${savedCredentials} credential${savedCredentials === 1 ? "" : "s"}`);
+      if (parts.length) showToast.success(`Also saved ${parts.join(" and ")}.`);
+    }
+  };
+
   const onSubmit = async (values) => {
     if (brdFileError) return;
 
@@ -413,6 +475,28 @@ export default function ProjectSetupForm({
         validateList(statusLists.internal, "Internal statuses");
       if (problem) {
         setStatusError(problem);
+        showToast.error(problem);
+        return;
+      }
+    }
+
+    if (statusState === "ready") {
+      const repoProblem = validateRepoRows(repoRows);
+      if (repoProblem) {
+        setRepoError(repoProblem);
+        showToast.error(repoProblem);
+        return;
+      }
+    }
+
+    if (!isEdit) {
+      const credentialProblem = credentialDrafts.map(checkCredential).find(Boolean);
+      const unnamed = documentDrafts.find((draft) => draft.name.trim().length > 150);
+      const problem =
+        credentialProblem ||
+        (unnamed ? "Document names can be at most 150 characters." : "");
+      if (problem) {
+        setResourceError(problem);
         showToast.error(problem);
         return;
       }
@@ -444,6 +528,7 @@ export default function ProjectSetupForm({
           internal: toPayloadList(statusLists.internal),
         }),
       );
+      formData.append("repositories", JSON.stringify(toRepoPayload(repoRows)));
     }
 
     try {
@@ -457,11 +542,19 @@ export default function ProjectSetupForm({
             ? "Project updated successfully."
             : "Project created successfully."),
       );
+
+      // P9 (create): save the queued documents + credentials. The project is
+      // already saved, so a problem here is reported but doesn't undo it.
+      if (!isEdit && (documentDrafts.length || credentialDrafts.length)) {
+        await saveCreateExtras(res.data.uuid);
+      }
+
       onSaved();
     } catch (error) {
       applyServerErrors(error, setError);
-      const statusMessage = getFieldErrors(error)?.statuses;
-      if (statusMessage) setStatusError(statusMessage);
+      const fieldErrors = getFieldErrors(error);
+      if (fieldErrors?.statuses) setStatusError(fieldErrors.statuses);
+      if (fieldErrors?.repositories) setRepoError(fieldErrors.repositories);
       showToast.error(
         getErrorMessage(
           error,
@@ -787,33 +880,34 @@ export default function ProjectSetupForm({
           {/* 6. TECHNICAL RESOURCES */}
           <Section
             title="Technical resources"
-            hint="Repositories and deployment information."
+            hint="Repositories (name + GitHub link) and the deployment address."
           >
             <div className="space-y-4">
-              <TextArea
-                label="GitHub Repository Links"
-                placeholder={`https://github.com/username/frontend
-https://github.com/username/backend`}
-                helperText="Up to 4 GitHub profile or repository URLs, one per line."
-                rows={3}
-                error={errors.githubRepos?.message}
-                {...register("githubRepos", {
-                  validate: (value) => {
-                    const urls = (value || "")
-                      .split(/\r?\n/)
-                      .map((url) => url.trim())
-                      .filter(Boolean);
-                    if (urls.length > 4)
-                      return "Maximum 4 GitHub links allowed";
-                    const invalidUrl = urls.find(
-                      (url) => !GITHUB_URL_PATTERN.test(url),
-                    );
-                    return invalidUrl
-                      ? `Invalid GitHub URL: ${invalidUrl}`
-                      : true;
-                  },
-                })}
-              />
+              <div>
+                <p className="mb-2 text-sm font-medium text-cm-text">
+                  GitHub repositories
+                </p>
+                {statusState === "ready" ? (
+                  <RepositoryListEditor
+                    rows={repoRows}
+                    onChange={(rows) => {
+                      setRepoRows(rows);
+                      if (repoError) setRepoError("");
+                    }}
+                  />
+                ) : (
+                  <p className="text-sm text-slate-500">
+                    {statusState === "loading"
+                      ? "Loading repositories…"
+                      : "Couldn't load the repositories — saving keeps them as they are."}
+                  </p>
+                )}
+                {repoError && (
+                  <p className="mt-2 text-xs font-medium text-cm-danger-600" role="alert">
+                    {repoError}
+                  </p>
+                )}
+              </div>
 
               <Input
                 label="Server / Deployment URL"
@@ -831,7 +925,103 @@ https://github.com/username/backend`}
             </div>
           </Section>
 
-          {/* 7. BRD */}
+          {/* 7. DOCUMENTS + CREDENTIALS (P9) */}
+          {isEdit ? (
+            <Section title="Documents & credentials">
+              <p className="text-sm text-slate-600">
+                Manage this project's documents and credentials from its
+                details (View → Resources).
+              </p>
+            </Section>
+          ) : (
+            <>
+              <Section
+                title="Project documents"
+                hint="Optional. Uploaded right after the project is created."
+              >
+                <DocumentDrafts
+                  drafts={documentDrafts}
+                  onChange={(next) => {
+                    setDocumentDrafts(next);
+                    if (resourceError) setResourceError("");
+                  }}
+                  disabled={isSubmitting}
+                />
+              </Section>
+
+              <Section
+                title="Credentials"
+                hint="Optional. Database, server or any other login. Saved encrypted; only admins can view them later, with their password."
+              >
+                {options.credentialsEnabled ? (
+                  <div className="flex flex-col gap-3">
+                    {credentialDrafts.map((draft, index) => (
+                      <div
+                        key={draft.key}
+                        className="rounded-xl border border-slate-200 bg-slate-50/60 p-3"
+                      >
+                        <div className="mb-2 flex items-center justify-between">
+                          <span className="text-xs font-bold text-slate-500">
+                            Credential {index + 1}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setCredentialDrafts((list) =>
+                                list.filter((item) => item.key !== draft.key),
+                              )
+                            }
+                            className="text-xs font-semibold text-red-600 hover:text-red-700"
+                          >
+                            Remove
+                          </button>
+                        </div>
+                        <CredentialFields
+                          idPrefix={`new-credential-${index}`}
+                          value={draft}
+                          types={DEFAULT_CREDENTIAL_TYPES}
+                          disabled={isSubmitting}
+                          onChange={(next) => {
+                            setCredentialDrafts((list) =>
+                              list.map((item) => (item.key === draft.key ? next : item)),
+                            );
+                            if (resourceError) setResourceError("");
+                          }}
+                        />
+                      </div>
+                    ))}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setCredentialDrafts((list) => [...list, emptyCredential()])
+                      }
+                      disabled={credentialDrafts.length >= 10}
+                      className="inline-flex w-fit items-center gap-1 text-xs font-semibold text-blue-700 hover:text-blue-900 disabled:opacity-40"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      Add credential
+                    </button>
+                  </div>
+                ) : (
+                  <p className="text-sm text-cm-warning-600">
+                    The credentials vault isn't switched on for this server yet
+                    (CREDENTIAL_KEY). Ask the server admin to set it up.
+                  </p>
+                )}
+              </Section>
+
+              {resourceError && (
+                <p
+                  className="-mt-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700"
+                  role="alert"
+                >
+                  {resourceError}
+                </p>
+              )}
+            </>
+          )}
+
+          {/* 8. BRD */}
           <Section
             title="Business Requirements Document (BRD)"
             hint={

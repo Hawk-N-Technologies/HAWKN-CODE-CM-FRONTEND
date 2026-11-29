@@ -16,6 +16,7 @@ import { showToast } from "../../components/common/Toast";
 import { getErrorMessage } from "../../services/payrollService";
 import ProjectSetupForm from "../../components/projects/ProjectSetupForm";
 import ProjectStatusPanel from "../../components/projects/ProjectStatusPanel";
+import ProjectResourcesPanel from "../../components/projects/ProjectResourcesPanel";
 import {
   deleteProject,
   getProjectOptions,
@@ -129,7 +130,6 @@ const DETAIL_SECTIONS = [
   "Client",
   "Team",
   "Technology",
-  "Documents",
   "Deployment",
   "Phases",
   "Modules / Features",
@@ -228,6 +228,12 @@ function ProjectDetails({ project, onClose, onProgressChange }) {
           projectStatus={project.status}
           onProgressChange={onProgressChange}
         />
+      </div>
+
+      {/* P9: repositories, documents, credentials */}
+      <div className="mt-5">
+        <p className="mb-3 text-sm font-medium text-cm-text">Resources</p>
+        <ProjectResourcesPanel projectUuid={project.uuid} />
       </div>
 
       <div className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-2">
