@@ -5,12 +5,6 @@ import { AuthContext } from "../context/AuthContext";
 function ProtectedRoutes() {
   const { isAuthenticated, isAuthenticating, user } = useContext(AuthContext);
 
-  console.log("ProtectedRoutes:", {
-    user,
-    isAuthenticated,
-    isAuthenticating,
-  });
-
   if (isAuthenticating) {
     return <div>Loading...</div>;
   }
