@@ -319,11 +319,35 @@ const CLIENT_NAV_SECTIONS = [
   },
 ];
 
+// CEO: every Admin page, then the HR pages Admin doesn't already have
+// (SOPs, Best Performers, Notifications and Employee Hierarchy appear once)
+const HR_PATHS_ALSO_IN_ADMIN = new Set([
+  "/hr/sops",
+  "/hr/best-performers",
+  "/hr/notifications",
+  "/hr/employee-hierarchy",
+]);
+
+const CEO_NAV_SECTIONS = [
+  ...ADMIN_NAV_SECTIONS,
+  {
+    title: "HR Management",
+    items: [
+      { label: "HR Overview", path: "/hr/dashboard", icon: ICONS.hrms },
+      ...HR_NAV_SECTIONS.flatMap((section) => section.items).filter(
+        (item) =>
+          item.path !== "/hr/dashboard" && !HR_PATHS_ALSO_IN_ADMIN.has(item.path),
+      ),
+    ],
+  },
+];
+
 export const NAV_SECTIONS_BY_ROLE = {
   [ROLES.ADMIN]: ADMIN_NAV_SECTIONS,
   [ROLES.HR ?? "hr"]: HR_NAV_SECTIONS,
   [ROLES.BD]: BD_NAV_SECTIONS,
   [ROLES.CLIENT]: CLIENT_NAV_SECTIONS,
+  [ROLES.CEO]: CEO_NAV_SECTIONS,
 };
 
 export {
@@ -331,4 +355,5 @@ export {
   HR_NAV_SECTIONS,
   BD_NAV_SECTIONS,
   CLIENT_NAV_SECTIONS,
+  CEO_NAV_SECTIONS,
 };

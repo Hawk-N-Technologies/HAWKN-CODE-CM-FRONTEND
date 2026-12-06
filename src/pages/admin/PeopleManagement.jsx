@@ -3,9 +3,11 @@ import axios from "axios";
 import {
   ContactRound,
   Eye,
+  FileText,
   PencilLine,
   UserPlus,
   UserRoundPen,
+  WalletCards,
 } from "lucide-react";
 
 import Badge from "../../components/common/Badge";
@@ -16,8 +18,29 @@ import DataTable from "../../components/tables/DataTable";
 import TableSearch from "../../components/tables/TableSearch";
 import Input from "../../components/common/Input";
 import Select from "../../components/common/Select";
+import DatePicker from "../../components/common/DatePicker";
 import { showToast } from "../../components/common/Toast";
+import EmployeeDocumentsField from "../../components/employees/EmployeeDocumentsField";
+import EmployeeFormSection from "../../components/employees/EmployeeFormSection";
 import { getSalaries, setSalary } from "../../services/payrollService";
+import {
+  EMPLOYEE_DOCUMENTS,
+  buildEmployeeFormData,
+  getEmployeeDocumentUrl,
+  getServerFieldErrors,
+} from "../../services/employeeDocumentService";
+import {
+  BANK_ACCOUNT_TYPES,
+  DATE_OF_BIRTH_LIMITS,
+  DATE_OF_JOINING_LIMITS,
+  EMPLOYEE_DETAIL_FIELDS,
+  EMPTY_EMPLOYEE_DETAILS,
+  maskNumber,
+  normalizeEmployeeDetail,
+  validateEmployeeDetail,
+  yearsSince,
+} from "../../utils/employeeDetails";
+import { formatRoleName } from "../../constants/roles";
 
 const DEFAULT_DIAL_CODE = "+91";
 const COUNTRY_DIAL_CODES = [
@@ -104,7 +127,17 @@ const EMPTY_FORM = {
   aadhaarLast4: "",
   salary: "",
   isActive: true,
+  ...EMPTY_EMPLOYEE_DETAILS,
+  documents: null,
 };
+
+// Backend field name → this form's field name (for server-side errors)
+const SERVER_FIELD_TO_FORM = {
+  roleUuid: "role",
+  employmentType: "type",
+};
+
+const DOCUMENT_KEYS = EMPLOYEE_DOCUMENTS.map((document) => document.key);
 
 const STATUS_TONE = {
   Active: "success",
@@ -229,6 +262,9 @@ function PeopleManagement() {
   const [form, setForm] = useState(EMPTY_FORM);
 
   const [errors, setErrors] = useState({});
+  // Documents chosen in the form ({ panCard: File, … }) and their errors
+  const [documentFiles, setDocumentFiles] = useState({});
+  const [documentErrors, setDocumentErrors] = useState({});
 
   const [isPeopleLoading, setIsPeopleLoading] = useState(true);
   const [hasLoadedPeople, setHasLoadedPeople] = useState(false);
@@ -505,8 +541,8 @@ function PeopleManagement() {
       case "aadhaarLast4":
         if (!formValue.trim()) return "Aadhaar is required.";
 
-        if (!/^\d{4}$/.test(formValue.trim())) {
-          return "aadhaarLast4 must contain exactly 4 digits.";
+        if (!/^\d{12}$/.test(formValue.trim())) {
+          return "Aadhaar must contain exactly 12 digits.";
         }
 
         return "";
@@ -558,7 +594,10 @@ function PeopleManagement() {
         return "";
 
       default:
-        return "";
+        // State + bank details: required when adding, optional when editing
+        return EMPLOYEE_DETAIL_FIELDS.includes(name)
+          ? validateEmployeeDetail(name, formValue, { required: !currentForm.id })
+          : "";
     }
   };
 
@@ -583,6 +622,7 @@ function PeopleManagement() {
       "type",
       "employmentStatus",
       "salary",
+      ...EMPLOYEE_DETAIL_FIELDS,
     ];
 
     fields.forEach((field) => {
@@ -602,7 +642,7 @@ function PeopleManagement() {
    * -------------------------------------------------------
    */
   const handleChange = (field) => (event) => {
-    const value = event.target.value;
+    const value = normalizeEmployeeDetail(field, event.target.value);
 
     const nextForm = {
       ...form,
@@ -664,10 +704,37 @@ function PeopleManagement() {
    * OPEN ADD
    * -------------------------------------------------------
    */
+  const handleDocumentChange = (key, file, problem) => {
+    setDocumentFiles((previous) => ({ ...previous, [key]: file }));
+    setDocumentErrors((previous) => {
+      const next = { ...previous };
+      if (problem) next[key] = problem;
+      else delete next[key];
+      return next;
+    });
+  };
+
+  // Adding: all four documents are required
+  const validateDocuments = (currentForm) => {
+    if (currentForm.id) return {};
+    return Object.fromEntries(
+      EMPLOYEE_DOCUMENTS.filter((document) => !documentFiles[document.key]).map(
+        (document) => [document.key, `${document.label} is required.`],
+      ),
+    );
+  };
+
+  const resetDocuments = () => {
+    setDocumentFiles({});
+    setDocumentErrors({});
+  };
+
   const openAdd = () => {
     if (isSubmitting) {
       return;
     }
+
+    resetDocuments();
 
     setForm({
       ...EMPTY_FORM,
@@ -755,8 +822,14 @@ function PeopleManagement() {
       isActive: person.isActive ?? true,
       employmentStatus: person.employmentStatus || "Active",
       type: person.type || "Full Time",
+
+      ...Object.fromEntries(
+        EMPLOYEE_DETAIL_FIELDS.map((field) => [field, person[field] || ""]),
+      ),
+      documents: person.documents || null,
     });
 
+    resetDocuments();
     setErrors({});
     setSelected(null);
     setIsFormOpen(true);
@@ -775,6 +848,7 @@ function PeopleManagement() {
     setIsFormOpen(false);
     setErrors({});
     setForm(EMPTY_FORM);
+    resetDocuments();
   };
 
   useEffect(() => {
@@ -802,7 +876,7 @@ function PeopleManagement() {
         .filter((role) => normalizeRole(role.name) !== "client")
         .map((role) => ({
           value: role.uuid,
-          label: role.name,
+          label: formatRoleName(role.name),
         })),
     ],
     [roles],
@@ -820,9 +894,15 @@ function PeopleManagement() {
     }
 
     const validationErrors = validateForm(form);
+    const missingDocuments = validateDocuments(form);
 
     setErrors(validationErrors);
-    if (Object.keys(validationErrors).length > 0) {
+    setDocumentErrors((previous) => ({ ...previous, ...missingDocuments }));
+    if (
+      Object.keys(validationErrors).length > 0 ||
+      Object.keys(missingDocuments).length > 0 ||
+      DOCUMENT_KEYS.some((key) => documentErrors[key])
+    ) {
       showToast.error("Please fix the validation errors.");
       return;
     }
@@ -878,9 +958,14 @@ function PeopleManagement() {
       roleUuid: form.role,
       employmentType: form.type,
       employmentStatus: form.employmentStatus,
+      // Account Status select (was never sent before, so it didn't save)
+      isActive: form.isActive,
+      ...Object.fromEntries(
+        EMPLOYEE_DETAIL_FIELDS.map((field) => [field, form[field].trim() || null]),
+      ),
     };
 
-    const hasSalary = form.salary.trim() !== "";
+    const hasSalary = String(form.salary ?? "").trim() !== "";
     const salaryValue = Number(form.salary);
 
     /**
@@ -907,9 +992,12 @@ function PeopleManagement() {
     try {
       let res;
       if (form.uuid && form.id) {
+        // Multipart: fields + any replaced documents ("" clears a field)
         res = await axios.put(
           `/api/employees/people/${form.uuid}`,
-          employeePayload,
+          buildEmployeeFormData(employeePayload, documentFiles, {
+            keepEmpty: true,
+          }),
           {
             withCredentials: true,
           },
@@ -921,25 +1009,17 @@ function PeopleManagement() {
 
         showToast.success(res.data?.message || "User updated successfully.");
       } else {
-        res = await axios.post("/api/employees/create", employeePayload, {
-          withCredentials: true,
-        });
-
-        if (hasSalary) {
-          const createdUser = res.data?.data ?? res.data;
-          const createdUserUuid =
-            createdUser?.userUuid ||
-            createdUser?.uuid ||
-            createdUser?.user?.uuid ||
-            createdUser?.employee?.userUuid ||
-            createdUser?.employee?.user?.uuid;
-
-          if (!createdUserUuid) {
-            throw new Error("Created employee UUID was not returned.");
-          }
-
-          await setSalary(createdUserUuid, salaryValue);
-        }
+        // The salary is saved together with the new employee
+        res = await axios.post(
+          "/api/employees/create",
+          buildEmployeeFormData(
+            { ...employeePayload, salary: hasSalary ? salaryValue : null },
+            documentFiles,
+          ),
+          {
+            withCredentials: true,
+          },
+        );
 
         showToast.success(res.data?.message || "User created successfully.");
       }
@@ -949,8 +1029,24 @@ function PeopleManagement() {
       setIsFormOpen(false);
       setForm(EMPTY_FORM);
       setErrors({});
+      resetDocuments();
     } catch (error) {
       console.error("Save user error:", error);
+
+      // Show the server's field errors next to the fields
+      const serverErrors = getServerFieldErrors(error);
+      const fieldErrors = {};
+      const fileErrors = {};
+      Object.entries(serverErrors).forEach(([field, message]) => {
+        if (DOCUMENT_KEYS.includes(field)) fileErrors[field] = message;
+        else fieldErrors[SERVER_FIELD_TO_FORM[field] || field] = message;
+      });
+      if (Object.keys(fieldErrors).length) {
+        setErrors((previous) => ({ ...previous, ...fieldErrors }));
+      }
+      if (Object.keys(fileErrors).length) {
+        setDocumentErrors((previous) => ({ ...previous, ...fileErrors }));
+      }
 
       showToast.error(error.response?.data?.message || "Failed to save user.");
     } finally {
@@ -989,7 +1085,9 @@ function PeopleManagement() {
       key: "role",
       header: "Role",
       render: (row) => (
-        <span>{row.roleName || rolesMap[row.role]?.name || "—"}</span>
+        <span>
+          {formatRoleName(row.roleName || rolesMap[row.role]?.name) || "—"}
+        </span>
       ),
     },
 
@@ -1223,6 +1321,16 @@ function PeopleManagement() {
                 />
 
                 <Input
+                  label="State"
+                  required={!form.id}
+                  placeholder="e.g. Maharashtra"
+                  value={form.state}
+                  error={errors.state}
+                  maxLength={100}
+                  onChange={handleChange("state")}
+                />
+
+                <Input
                   label="Country"
                   value={form.country}
                   onChange={handleChange("country")}
@@ -1276,20 +1384,31 @@ function PeopleManagement() {
                   onChange={handleChange("whatsapp")}
                 />
 
-                <Input
+                <DatePicker
                   label="Date of Joining"
-                  type="date"
+                  name="joiningDate"
                   value={form.joiningDate}
+                  min={DATE_OF_JOINING_LIMITS.min}
+                  max={DATE_OF_JOINING_LIMITS.max}
+                  placeholder="Select joining date"
                   error={errors.joiningDate}
                   onChange={handleChange("joiningDate")}
                 />
 
-                <Input
+                <DatePicker
                   label="Date of Birth"
-                  type="date"
+                  name="dateOfBirth"
                   required
                   value={form.dateOfBirth}
+                  min={DATE_OF_BIRTH_LIMITS.min}
+                  max={DATE_OF_BIRTH_LIMITS.max}
+                  placeholder="Select date of birth"
                   error={errors.dateOfBirth}
+                  helperText={
+                    form.dateOfBirth
+                      ? `${yearsSince(form.dateOfBirth)} years old`
+                      : undefined
+                  }
                   onChange={handleChange("dateOfBirth")}
                 />
 
@@ -1310,11 +1429,12 @@ function PeopleManagement() {
                 />
 
                 <Input
-                  label="Aadhaar Last 4"
+                  label="Aadhaar Number"
                   required
+                  inputMode="numeric"
                   value={form.aadhaarLast4}
                   error={errors.aadhaarLast4}
-                  maxLength={4}
+                  maxLength={12}
                   onChange={handleChange("aadhaarLast4")}
                 />
 
@@ -1325,7 +1445,7 @@ function PeopleManagement() {
                   error={errors.role}
                   disabled={isRolesLoading}
                   options={roles.map((role) => ({
-                    label: role.name,
+                    label: formatRoleName(role.name),
                     value: role.uuid,
                   }))}
                   onChange={handleChange("role")}
@@ -1369,6 +1489,87 @@ function PeopleManagement() {
                   }))}
                   onChange={handleChange("employmentStatus")}
                 />
+
+                <EmployeeFormSection
+                  icon={WalletCards}
+                  title="Bank Details"
+                  description="The account the salary is paid into."
+                />
+                <Input
+                  label="Account Holder Name"
+                  required={!form.id}
+                  value={form.bankAccountHolderName}
+                  error={errors.bankAccountHolderName}
+                  maxLength={150}
+                  onChange={handleChange("bankAccountHolderName")}
+                />
+                <Input
+                  label="Account Number"
+                  required={!form.id}
+                  inputMode="numeric"
+                  autoComplete="off"
+                  value={form.bankAccountNumber}
+                  error={errors.bankAccountNumber}
+                  maxLength={18}
+                  onChange={handleChange("bankAccountNumber")}
+                />
+                <Input
+                  label="Bank Name"
+                  required={!form.id}
+                  placeholder="e.g. State Bank of India"
+                  value={form.bankName}
+                  error={errors.bankName}
+                  maxLength={150}
+                  onChange={handleChange("bankName")}
+                />
+                <Input
+                  label="IFSC Code"
+                  required={!form.id}
+                  placeholder="e.g. SBIN0001234"
+                  autoComplete="off"
+                  value={form.bankIfscCode}
+                  error={errors.bankIfscCode}
+                  maxLength={11}
+                  onChange={handleChange("bankIfscCode")}
+                />
+                <Input
+                  label="Branch"
+                  value={form.bankBranch}
+                  error={errors.bankBranch}
+                  maxLength={150}
+                  onChange={handleChange("bankBranch")}
+                />
+                <Select
+                  label="Account Type"
+                  required={!form.id}
+                  value={form.bankAccountType}
+                  error={errors.bankAccountType}
+                  placeholder="Select account type"
+                  options={BANK_ACCOUNT_TYPES.map((value) => ({
+                    value,
+                    label: value,
+                  }))}
+                  onChange={handleChange("bankAccountType")}
+                />
+
+                <EmployeeFormSection
+                  icon={FileText}
+                  title="Documents"
+                  description={
+                    form.id
+                      ? "Choose a file only to replace the current one."
+                      : "Upload one file for each document."
+                  }
+                />
+                <div className="md:col-span-2">
+                  <EmployeeDocumentsField
+                    files={documentFiles}
+                    existing={form.documents}
+                    errors={documentErrors}
+                    required={!form.id}
+                    onChange={handleDocumentChange}
+                  />
+                </div>
               </div>
             </fieldset>
 
@@ -1431,9 +1632,9 @@ function PeopleManagement() {
                   </p>
                   <div className="mt-3 flex flex-wrap items-center gap-2">
                     <span className="rounded-full border border-white/15 bg-white/10 px-2.5 py-1 text-xs font-semibold text-white/90">
-                      {selected.roleName ||
-                        rolesMap[selected.role]?.name ||
-                        "No role assigned"}
+                      {formatRoleName(
+                        selected.roleName || rolesMap[selected.role]?.name,
+                      ) || "No role assigned"}
                     </span>
                     <span
                       className={`rounded-full px-2.5 py-1 text-xs font-semibold ${selected.isActive ? "bg-emerald-400/15 text-emerald-200" : "bg-rose-400/15 text-rose-200"}`}
@@ -1453,7 +1654,9 @@ function PeopleManagement() {
                 ["Email address", selected.email],
                 [
                   "Role",
-                  selected.roleName || rolesMap[selected.role]?.name || "—",
+                  formatRoleName(
+                    selected.roleName || rolesMap[selected.role]?.name,
+                  ) || "—",
                 ],
                 ["Account status", selected.isActive ? "Active" : "Inactive"],
                 [
@@ -1463,6 +1666,19 @@ function PeopleManagement() {
                 ["Company email", selected.companyEmail],
                 ["Phone", selected.phone1],
                 ["WhatsApp", selected.whatsapp],
+                ...(selected.employeeId
+                  ? [
+                      ["Place / City", selected.city],
+                      ["State", selected.state],
+                      ["Country", selected.country],
+                      ["Account holder", selected.bankAccountHolderName],
+                      ["Account number", maskNumber(selected.bankAccountNumber)],
+                      ["Bank name", selected.bankName],
+                      ["IFSC code", selected.bankIfscCode],
+                      ["Branch", selected.bankBranch],
+                      ["Account type", selected.bankAccountType],
+                    ]
+                  : []),
               ].map(([label, value]) => (
                 <div
                   key={label}
@@ -1477,6 +1693,47 @@ function PeopleManagement() {
                 </div>
               ))}
             </div>
+            {selected.employeeId && (
+              <div className="px-6 pb-6 sm:px-8 sm:pb-8">
+                <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400">
+                  Documents
+                </p>
+                <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  {EMPLOYEE_DOCUMENTS.map((document) => {
+                    const file = selected.documents?.[document.key];
+                    return (
+                      <div
+                        key={document.key}
+                        className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4"
+                      >
+                        <div className="min-w-0">
+                          <p className="text-sm font-semibold text-cm-navy-950">
+                            {document.label}
+                          </p>
+                          <p
+                            className="truncate text-xs text-slate-500"
+                            title={file?.fileName}
+                          >
+                            {file ? file.fileName : "Not uploaded"}
+                          </p>
+                        </div>
+                        {file && (
+                          <a
+                            href={getEmployeeDocumentUrl(file.uuid)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex h-9 shrink-0 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-600 shadow-sm transition hover:border-cm-navy-950 hover:bg-cm-navy-950 hover:text-white"
+                          >
+                            <Eye size={15} strokeWidth={1.9} aria-hidden="true" />
+                            View
+                          </a>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
             <div className="flex justify-end gap-3 border-t border-slate-200 bg-slate-50/80 px-6 py-4 sm:px-8">
               <button
                 type="button"

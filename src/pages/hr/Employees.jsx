@@ -3,9 +3,11 @@ import axios from "axios";
 import {
   ContactRound,
   Eye,
+  FileText,
   PencilLine,
   UserPlus,
   UserRoundPen,
+  WalletCards,
 } from "lucide-react";
 
 import Badge from "../../components/common/Badge";
@@ -16,7 +18,28 @@ import DataTable from "../../components/tables/DataTable";
 import TableSearch from "../../components/tables/TableSearch";
 import Input from "../../components/common/Input";
 import Select from "../../components/common/Select";
+import DatePicker from "../../components/common/DatePicker";
 import { showToast } from "../../components/common/Toast";
+import EmployeeDocumentsField from "../../components/employees/EmployeeDocumentsField";
+import EmployeeFormSection from "../../components/employees/EmployeeFormSection";
+import {
+  EMPLOYEE_DOCUMENTS,
+  buildEmployeeFormData,
+  getEmployeeDocumentUrl,
+  getServerFieldErrors,
+} from "../../services/employeeDocumentService";
+import {
+  BANK_ACCOUNT_TYPES,
+  DATE_OF_BIRTH_LIMITS,
+  DATE_OF_JOINING_LIMITS,
+  EMPLOYEE_DETAIL_FIELDS,
+  EMPTY_EMPLOYEE_DETAILS,
+  maskNumber,
+  normalizeEmployeeDetail,
+  validateEmployeeDetail,
+  yearsSince,
+} from "../../utils/employeeDetails";
+import { formatRoleName } from "../../constants/roles";
 
 const DEFAULT_DIAL_CODE = "+91";
 const COUNTRY_DIAL_CODES = [
@@ -101,7 +124,22 @@ const EMPTY_FORM = {
   role: "",
   status: "Active",
   type: "Full Time",
+  ...EMPTY_EMPLOYEE_DETAILS,
+  documents: null,
 };
+
+// Backend field name → this form's field name (for server-side errors)
+const SERVER_FIELD_TO_FORM = {
+  dateOfBirth: "dob",
+  linkedinUrl: "linkedin",
+  githubUrl: "github",
+  aadhaarLast4: "aadhaar",
+  roleUuid: "role",
+  employmentType: "type",
+  employmentStatus: "status",
+};
+
+const DOCUMENT_KEYS = EMPLOYEE_DOCUMENTS.map((document) => document.key);
 
 const EMPLOYMENT_TYPES = ["Full Time", "Intern", "Probation"];
 const EMPLOYMENT_STATUSES = ["Active", "On Leave", "Exited"];
@@ -201,6 +239,10 @@ const mapEmployeeFromApi = (employee) => {
     status: employee.employmentStatus || employee.status || "Active",
     type: employee.employmentType || employee.type || "Full Time",
     isActive: user.isActive ?? employee.isActive ?? true,
+    ...Object.fromEntries(
+      EMPLOYEE_DETAIL_FIELDS.map((field) => [field, employee[field] || ""]),
+    ),
+    documents: employee.documents || null,
   };
 };
 
@@ -219,6 +261,9 @@ function Employees() {
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
   const [errors, setErrors] = useState({});
+  // Documents chosen in the form ({ panCard: File, … }) and their errors
+  const [documentFiles, setDocumentFiles] = useState({});
+  const [documentErrors, setDocumentErrors] = useState({});
 
   const [isEmployeesLoading, setIsEmployeesLoading] = useState(true);
   const [isRolesLoading, setIsRolesLoading] = useState(true);
@@ -448,7 +493,10 @@ function Employees() {
       case "status":
         return fieldValue ? "" : "Please select employment status.";
       default:
-        return "";
+        // State + bank details: required when adding, optional when editing
+        return EMPLOYEE_DETAIL_FIELDS.includes(name)
+          ? validateEmployeeDetail(name, fieldValue, { required: !currentForm.id })
+          : "";
     }
   };
 
@@ -470,6 +518,7 @@ function Employees() {
       "role",
       "type",
       "status",
+      ...EMPLOYEE_DETAIL_FIELDS,
     ];
     const nextErrors = {};
     fields.forEach((field) => {
@@ -480,7 +529,7 @@ function Employees() {
   };
 
   const handleChange = (field) => (event) => {
-    const value = event.target.value;
+    const value = normalizeEmployeeDetail(field, event.target.value);
     const nextForm = { ...form, [field]: value };
     setForm(nextForm);
 
@@ -503,12 +552,38 @@ function Employees() {
     });
   };
 
+  const handleDocumentChange = (key, file, problem) => {
+    setDocumentFiles((previous) => ({ ...previous, [key]: file }));
+    setDocumentErrors((previous) => {
+      const next = { ...previous };
+      if (problem) next[key] = problem;
+      else delete next[key];
+      return next;
+    });
+  };
+
+  // Adding: all four documents are required
+  const validateDocuments = (currentForm) => {
+    if (currentForm.id) return {};
+    return Object.fromEntries(
+      EMPLOYEE_DOCUMENTS.filter((document) => !documentFiles[document.key]).map(
+        (document) => [document.key, `${document.label} is required.`],
+      ),
+    );
+  };
+
+  const resetDocuments = () => {
+    setDocumentFiles({});
+    setDocumentErrors({});
+  };
+
   const openAdd = () => {
     if (isSubmitting) return;
     setForm({
       ...EMPTY_FORM,
       role: roles[0]?.uuid || "",
     });
+    resetDocuments();
     setErrors({});
     setSelected(null);
     setIsFormOpen(true);
@@ -551,7 +626,12 @@ function Employees() {
       role: employee.role || "",
       type: employee.type || "Full Time",
       status: employee.status || "Active",
+      ...Object.fromEntries(
+        EMPLOYEE_DETAIL_FIELDS.map((field) => [field, employee[field] || ""]),
+      ),
+      documents: employee.documents || null,
     });
+    resetDocuments();
     setErrors({});
     setSelected(null);
     setIsFormOpen(true);
@@ -562,6 +642,7 @@ function Employees() {
     setIsFormOpen(false);
     setErrors({});
     setForm(EMPTY_FORM);
+    resetDocuments();
   };
 
   useEffect(() => {
@@ -580,8 +661,14 @@ function Employees() {
     if (isSubmitting) return;
 
     const validationErrors = validateForm(form);
+    const missingDocuments = validateDocuments(form);
     setErrors(validationErrors);
-    if (Object.keys(validationErrors).length) {
+    setDocumentErrors((previous) => ({ ...previous, ...missingDocuments }));
+    if (
+      Object.keys(validationErrors).length ||
+      Object.keys(missingDocuments).length ||
+      DOCUMENT_KEYS.some((key) => documentErrors[key])
+    ) {
       showToast.error("Please fix the validation errors.");
       return;
     }
@@ -618,6 +705,9 @@ function Employees() {
       roleUuid: form.role,
       employmentType: form.type,
       employmentStatus: form.status,
+      ...Object.fromEntries(
+        EMPLOYEE_DETAIL_FIELDS.map((field) => [field, form[field].trim() || null]),
+      ),
     };
 
     if (!form.id) {
@@ -628,15 +718,21 @@ function Employees() {
       payload.confirmPassword = form.confirmPassword;
     }
 
+    // Multipart: the fields + any chosen documents. When editing, an empty
+    // value is sent as "" so the field is cleared (same as before).
+    const formData = buildEmployeeFormData(payload, documentFiles, {
+      keepEmpty: Boolean(form.id),
+    });
+
     setIsSubmitting(true);
     try {
       if (form.id) {
-        await axios.put(`/api/employees/${form.id}`, payload, {
+        await axios.put(`/api/employees/${form.id}`, formData, {
           withCredentials: true,
         });
         showToast.success("Employee updated successfully.");
       } else {
-        await axios.post("/api/employees", payload, {
+        await axios.post("/api/employees", formData, {
           withCredentials: true,
         });
 
@@ -647,10 +743,30 @@ function Employees() {
       setIsFormOpen(false);
       setForm(EMPTY_FORM);
       setErrors({});
+      resetDocuments();
     } catch (error) {
       console.error("Save employee error:", error);
+
+      // Show the server's field errors next to the fields
+      const serverErrors = getServerFieldErrors(error);
+      const fieldErrors = {};
+      const fileErrors = {};
+      Object.entries(serverErrors).forEach(([field, message]) => {
+        if (DOCUMENT_KEYS.includes(field)) fileErrors[field] = message;
+        else fieldErrors[SERVER_FIELD_TO_FORM[field] || field] = message;
+      });
+      if (Object.keys(fieldErrors).length) {
+        setErrors((previous) => ({ ...previous, ...fieldErrors }));
+      }
+      if (Object.keys(fileErrors).length) {
+        setDocumentErrors((previous) => ({ ...previous, ...fileErrors }));
+      }
+
+      const firstFieldMessage = Object.values(serverErrors)[0];
       showToast.error(
-        error.response?.data?.message || "Failed to save employee.",
+        (error.response?.data?.message === "Validation failed." && firstFieldMessage) ||
+          error.response?.data?.message ||
+          "Failed to save employee.",
       );
     } finally {
       setIsSubmitting(false);
@@ -660,7 +776,7 @@ function Employees() {
   const roleOptions = useMemo(
     () => [
       { value: "all", label: "All roles" },
-      ...roles.map((role) => ({ value: role.uuid, label: role.name })),
+      ...roles.map((role) => ({ value: role.uuid, label: formatRoleName(role.name) })),
     ],
     [roles],
   );
@@ -689,7 +805,9 @@ function Employees() {
         key: "role",
         header: "Role",
         render: (row) => (
-          <span>{row.roleName || rolesMap[row.role]?.name || "—"}</span>
+          <span>
+            {formatRoleName(row.roleName || rolesMap[row.role]?.name) || "—"}
+          </span>
         ),
       },
       {
@@ -860,6 +978,15 @@ function Employees() {
                   onChange={handleChange("city")}
                 />
                 <Input
+                  label="State"
+                  required={!form.id}
+                  placeholder="e.g. Maharashtra"
+                  value={form.state}
+                  error={errors.state}
+                  maxLength={100}
+                  onChange={handleChange("state")}
+                />
+                <Input
                   label="Country"
                   value={form.country}
                   onChange={handleChange("country")}
@@ -905,18 +1032,27 @@ function Employees() {
                   onCodeChange={handleChange("whatsappCountryCode")}
                   onChange={handleChange("whatsapp")}
                 />
-                <Input
+                <DatePicker
                   label="Date of joining"
-                  type="date"
+                  name="joiningDate"
                   value={form.joiningDate}
+                  min={DATE_OF_JOINING_LIMITS.min}
+                  max={DATE_OF_JOINING_LIMITS.max}
+                  placeholder="Select joining date"
                   onChange={handleChange("joiningDate")}
                 />
-                <Input
+                <DatePicker
                   label="Date of birth"
-                  type="date"
+                  name="dob"
                   required
                   value={form.dob}
+                  min={DATE_OF_BIRTH_LIMITS.min}
+                  max={DATE_OF_BIRTH_LIMITS.max}
+                  placeholder="Select date of birth"
                   error={errors.dob}
+                  helperText={
+                    form.dob ? `${yearsSince(form.dob)} years old` : undefined
+                  }
                   onChange={handleChange("dob")}
                 />
                 <Input
@@ -949,7 +1085,7 @@ function Employees() {
                   error={errors.role}
                   disabled={isRolesLoading}
                   options={roles.map((role) => ({
-                    label: role.name,
+                    label: formatRoleName(role.name),
                     value: role.uuid,
                   }))}
                   onChange={handleChange("role")}
@@ -974,6 +1110,87 @@ function Employees() {
                   }))}
                   onChange={handleChange("status")}
                 />
+
+                <EmployeeFormSection
+                  icon={WalletCards}
+                  title="Bank details"
+                  description="The account the salary is paid into."
+                />
+                <Input
+                  label="Account holder name"
+                  required={!form.id}
+                  value={form.bankAccountHolderName}
+                  error={errors.bankAccountHolderName}
+                  maxLength={150}
+                  onChange={handleChange("bankAccountHolderName")}
+                />
+                <Input
+                  label="Account number"
+                  required={!form.id}
+                  inputMode="numeric"
+                  autoComplete="off"
+                  value={form.bankAccountNumber}
+                  error={errors.bankAccountNumber}
+                  maxLength={18}
+                  onChange={handleChange("bankAccountNumber")}
+                />
+                <Input
+                  label="Bank name"
+                  required={!form.id}
+                  placeholder="e.g. State Bank of India"
+                  value={form.bankName}
+                  error={errors.bankName}
+                  maxLength={150}
+                  onChange={handleChange("bankName")}
+                />
+                <Input
+                  label="IFSC code"
+                  required={!form.id}
+                  placeholder="e.g. SBIN0001234"
+                  autoComplete="off"
+                  value={form.bankIfscCode}
+                  error={errors.bankIfscCode}
+                  maxLength={11}
+                  onChange={handleChange("bankIfscCode")}
+                />
+                <Input
+                  label="Branch"
+                  value={form.bankBranch}
+                  error={errors.bankBranch}
+                  maxLength={150}
+                  onChange={handleChange("bankBranch")}
+                />
+                <Select
+                  label="Account type"
+                  required={!form.id}
+                  value={form.bankAccountType}
+                  error={errors.bankAccountType}
+                  placeholder="Select account type"
+                  options={BANK_ACCOUNT_TYPES.map((value) => ({
+                    value,
+                    label: value,
+                  }))}
+                  onChange={handleChange("bankAccountType")}
+                />
+
+                <EmployeeFormSection
+                  icon={FileText}
+                  title="Documents"
+                  description={
+                    form.id
+                      ? "Choose a file only to replace the current one."
+                      : "Upload one file for each document."
+                  }
+                />
+                <div className="md:col-span-2">
+                  <EmployeeDocumentsField
+                    files={documentFiles}
+                    existing={form.documents}
+                    errors={documentErrors}
+                    required={!form.id}
+                    onChange={handleDocumentChange}
+                  />
+                </div>
               </div>
             </fieldset>
             <div className="sticky bottom-0 flex justify-end gap-3 border-t border-slate-200 bg-slate-50/90 px-6 py-4 backdrop-blur sm:px-8">
@@ -1032,9 +1249,9 @@ function Employees() {
                   </p>
                   <div className="mt-3 flex flex-wrap items-center gap-2">
                     <span className="rounded-full border border-white/15 bg-white/10 px-2.5 py-1 text-xs font-semibold text-white/90">
-                      {selected.roleName ||
-                        rolesMap[selected.role]?.name ||
-                        "No role assigned"}
+                      {formatRoleName(
+                        selected.roleName || rolesMap[selected.role]?.name,
+                      ) || "No role assigned"}
                     </span>
                     <span className="rounded-full bg-white/10 px-2.5 py-1 text-xs font-semibold text-white/90">
                       {selected.type || "Employment type unavailable"}
@@ -1050,8 +1267,13 @@ function Employees() {
                 ["Last name", selected.lastName],
                 ["Email address", selected.email],
                 ["Company email", selected.companyEmail],
-                ["salary", selected.salary],
-                ["Role", selected.roleName || rolesMap[selected.role]?.name],
+                ["Salary", selected.salary],
+                [
+                  "Role",
+                  formatRoleName(
+                    selected.roleName || rolesMap[selected.role]?.name,
+                  ),
+                ],
                 ["Employment type", selected.type],
                 ["Employment status", selected.status],
                 ["Phone", selected.phone1],
@@ -1059,9 +1281,18 @@ function Employees() {
                 ["WhatsApp", selected.whatsapp],
                 ["Date of joining", selected.joiningDate],
                 ["Date of birth", selected.dob],
+                ["Place / City", selected.city],
+                ["State", selected.state],
+                ["Country", selected.country],
                 ["LinkedIn", selected.linkedin],
                 ["GitHub", selected.github],
-                ["Aadhaar", selected.aadhaar ? `•••• ${selected.aadhaar}` : ""],
+                ["Aadhaar", maskNumber(selected.aadhaar)],
+                ["Account holder", selected.bankAccountHolderName],
+                ["Account number", maskNumber(selected.bankAccountNumber)],
+                ["Bank name", selected.bankName],
+                ["IFSC code", selected.bankIfscCode],
+                ["Branch", selected.bankBranch],
+                ["Account type", selected.bankAccountType],
               ].map(([label, value]) => (
                 <div
                   key={label}
@@ -1075,6 +1306,42 @@ function Employees() {
                   </p>
                 </div>
               ))}
+            </div>
+            <div className="px-6 pb-6 sm:px-8 sm:pb-8">
+              <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400">
+                Documents
+              </p>
+              <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {EMPLOYEE_DOCUMENTS.map((document) => {
+                  const file = selected.documents?.[document.key];
+                  return (
+                    <div
+                      key={document.key}
+                      className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold text-cm-navy-950">
+                          {document.label}
+                        </p>
+                        <p className="truncate text-xs text-slate-500" title={file?.fileName}>
+                          {file ? file.fileName : "Not uploaded"}
+                        </p>
+                      </div>
+                      {file && (
+                        <a
+                          href={getEmployeeDocumentUrl(file.uuid)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex h-9 shrink-0 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-600 shadow-sm transition hover:border-cm-navy-950 hover:bg-cm-navy-950 hover:text-white"
+                        >
+                          <Eye size={15} strokeWidth={1.9} aria-hidden="true" />
+                          View
+                        </a>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
             </div>
             <div className="flex justify-end gap-3 border-t border-slate-200 bg-slate-50/80 px-6 py-4 sm:px-8">
               <Button

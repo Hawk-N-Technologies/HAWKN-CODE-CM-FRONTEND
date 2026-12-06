@@ -189,7 +189,8 @@ function ChooseForm({ onSaved, awards }) {
 
 export default function BestPerformers() {
   const { role } = useAuth();
-  const isAdmin = role === "admin";
+  // CEO has the same access as admin
+  const isAdmin = role === "admin" || role === "ceo";
 
   const [awards, setAwards] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
