@@ -86,6 +86,7 @@ function TopNavbar({ onMenuClick = () => {}, notificationCount = 0 }) {
     developer: "/developer/notifications",
     tester: "/tester/notifications",
     client: "/client/notifications",
+    ceo: "/admin/notifications",
   }[roleName];
 
   const unreadCount = Math.max(0, Number(notificationCount) || 0);

@@ -305,7 +305,8 @@ function CredentialRow({ projectUuid, credential, isAdmin, onDeleted, onLogChang
 
 export default function ProjectResourcesPanel({ projectUuid }) {
   const { role } = useAuth();
-  const isAdmin = role === "admin";
+  // CEO has the same access as admin
+  const isAdmin = role === "admin" || role === "ceo";
 
   const [state, setState] = useState("loading");
   const [repositories, setRepositories] = useState([]);

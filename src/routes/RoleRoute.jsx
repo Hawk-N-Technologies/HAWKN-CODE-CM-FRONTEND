@@ -1,6 +1,6 @@
 import { Navigate, Outlet } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth";
-import { ROLE_DASHBOARD_PATH } from "../constants/roles";
+import { ROLE_DASHBOARD_PATH, canOpenRoleArea } from "../constants/roles";
 
 /**
  * Role-based authorization guard, nested inside <ProtectedRoutes> so a
@@ -10,12 +10,14 @@ import { ROLE_DASHBOARD_PATH } from "../constants/roles";
  * dashboard rather than an error page — avoids leaking which routes
  * exist for other roles, and never dead-ends the user.
  *
+ * The CEO may open every Admin and HR area (see canOpenRoleArea).
+ *
  * Usage: <Route element={<RoleRoute allowedRoles={[ROLES.ADMIN]} />}>
  */
 function RoleRoute({ allowedRoles = [] }) {
   const { role } = useAuth();
 
-  if (!allowedRoles.includes(role)) {
+  if (!canOpenRoleArea(role, allowedRoles)) {
     return <Navigate to={ROLE_DASHBOARD_PATH[role] ?? "/login"} replace />;
   }
 

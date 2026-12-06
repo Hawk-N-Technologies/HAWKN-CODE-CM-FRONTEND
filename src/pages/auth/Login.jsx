@@ -51,7 +51,6 @@ function Login() {
         password,
       });
 
-      console.log(user);
       showToast.success(`Welcome back, ${user.firstName}`);
       navigate(ROLE_DASHBOARD_PATH[user.role.name] ?? "/", {
         replace: true,

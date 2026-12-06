@@ -8,6 +8,7 @@ import ErrorState from "../../components/common/ErrorState";
 import DataTable from "../../components/tables/DataTable";
 import TableSearch from "../../components/tables/TableSearch";
 import { getErrorMessage } from "../../services/payrollService";
+import { formatRoleName } from "../../constants/roles";
 import {
   getHierarchyImages,
   getHrmsAttendance,
@@ -279,7 +280,7 @@ function EmployeesTab({ tick, onRetry }) {
       header: "Employee",
       render: (row) => <Person name={row.fullName} email={row.email} />,
     },
-    { key: "role", header: "Role", render: (row) => titleCase(row.role) },
+    { key: "role", header: "Role", render: (row) => formatRoleName(row.role) || "—" },
     { key: "type", header: "Type", render: (row) => row.employmentType },
     {
       key: "joined",
@@ -358,7 +359,7 @@ function AttendanceTab({ tick, onRetry }) {
       header: "Employee",
       render: (row) => <Person name={row.fullName} email={row.email} />,
     },
-    { key: "role", header: "Role", render: (row) => titleCase(row.role) },
+    { key: "role", header: "Role", render: (row) => formatRoleName(row.role) || "—" },
     {
       key: "first",
       header: "First Half",

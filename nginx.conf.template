@@ -4,6 +4,11 @@ server {
 
     # Proxy API requests to backend
     location /api/ {
+        # Uploads (employee documents: 4 × 5 MB, project documents: 20 MB each).
+        # nginx allows only 1 MB by default and would answer 413 before the
+        # backend can check the files.
+        client_max_body_size 25m;
+
         proxy_pass ${BACKEND_URL};
         proxy_http_version 1.1;
 

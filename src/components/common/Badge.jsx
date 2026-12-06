@@ -21,6 +21,11 @@ const TONES = {
     styles: "border-cm-border bg-cm-bg text-cm-text-muted",
     icon: Minus,
   },
+  // Secondary accent from the theme (used for testers / QA)
+  purple: {
+    styles: "border-cm-purple-500/15 bg-cm-purple-100 text-cm-purple-500",
+    icon: Info,
+  },
 };
 
 function Badge({
