@@ -36,5 +36,5 @@ export const kgToQtl = (kg) => Math.round(Number(kg) || 0) / 100;
 export const fmtWeight = (kg, mill) => (mill ? `${fmtNum(kgToQtl(kg))} qtl` : `${fmtNum(kg)} kg`);
 
 /** Same formula as the server: bags x bag weight + loose qtl, rounded to 0.01 qtl. */
-export const millQtl = (bags, looseQtl) =>
-  Math.round(((Number(bags) || 0) * MILL_BAG_QTL + (Number(looseQtl) || 0)) * 100) / 100;
+export const millQtl = (bags, looseQtl, bagQtl = MILL_BAG_QTL) =>
+  Math.round(((Number(bags) || 0) * bagQtl + (Number(looseQtl) || 0)) * 100) / 100;

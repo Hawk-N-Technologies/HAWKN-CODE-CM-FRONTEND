@@ -4,14 +4,15 @@ import { downloadMonthExcel, getLedger, getMaster, listEntries } from "../api/st
 import EntriesTable from "../components/EntriesTable";
 import Reveal from "../components/Reveal";
 import { LOCATIONS, LOCATION_BY_KEY } from "../constants/locations";
-import { fmtNum, kgToQtl, monthISO, monthLabel, shortDate } from "../lib/format";
+import { fmtNum, kgToQtl, monthLabel, shortDate } from "../lib/format";
 import { useLoad } from "../lib/useLoad";
+import { useToday } from "../lib/useToday";
 
 const VIEWS = [...LOCATIONS.map((l) => ({ key: l.key, label: l.label })), { key: "MASTER", label: "Master" }];
 
 /** /ledger?month=2026-12&view=YARD|LOADING|MILL_THICK|MILL_THIN|MASTER */
 export default function LedgerPage() {
-  const [maxMonth] = useState(() => monthISO());
+  const maxMonth = useToday().slice(0, 7);
   const [params, setParams] = useSearchParams();
   const month = /^\d{4}-\d{2}$/.test(params.get("month") || "") ? params.get("month") : maxMonth;
   const view = VIEWS.some((v) => v.key === params.get("view")) ? params.get("view") : "YARD";
@@ -76,7 +77,7 @@ function LocationView({ month, location }) {
     <>
       <Status result={ledger} />
       {ledger.data && (
-        <div className="glass mt-4 overflow-x-auto" data-lenis-prevent>
+        <div className="glass mt-4 overflow-x-auto">
           <table className="data-table" data-testid="ledger-table">
             <thead>
               <tr>
@@ -137,7 +138,7 @@ function MasterView({ month }) {
     <>
       <Status result={master} />
       {master.data && (
-        <div className="glass mt-4 overflow-x-auto" data-lenis-prevent>
+        <div className="glass mt-4 overflow-x-auto">
           <table className="data-table" data-testid="master-table">
             <thead>
               <tr>

@@ -4,12 +4,14 @@ import { getToday, listEntries } from "../api/stock";
 import EntriesTable from "../components/EntriesTable";
 import Reveal from "../components/Reveal";
 import { LOCATIONS } from "../constants/locations";
-import { fmtNum, fmtWeight, longDate, todayISO } from "../lib/format";
+import { fmtNum, fmtWeight, longDate } from "../lib/format";
 import { useLoad } from "../lib/useLoad";
+import { useToday } from "../lib/useToday";
 
 export default function TodayPage() {
-  const [maxDate] = useState(() => todayISO());
-  const [date, setDate] = useState(maxDate);
+  const maxDate = useToday();
+  const [picked, setPicked] = useState(null); // null = follow today, also past midnight
+  const date = picked ?? maxDate;
   const stock = useLoad(`today:${date}`, () => getToday(date));
   const entries = useLoad(`entries:${date}`, () => listEntries({ date }));
   const byLocation = Object.fromEntries((stock.data?.locations || []).map((row) => [row.location, row]));
@@ -26,7 +28,7 @@ export default function TodayPage() {
         <div className="flex items-end gap-3">
           <label className="text-sm text-white/60">
             Date
-            <input type="date" max={maxDate} value={date} onChange={(e) => e.target.value && setDate(e.target.value)} className="field mt-1 w-44" />
+            <input type="date" max={maxDate} value={date} onChange={(e) => e.target.value && setPicked(e.target.value === maxDate ? null : e.target.value)} className="field mt-1 w-44" />
           </label>
           <div className="glass px-4 py-2 text-right">
             <p className="text-xs text-white/50">Total closing</p>

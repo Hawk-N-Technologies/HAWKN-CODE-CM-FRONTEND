@@ -1,17 +1,17 @@
-import { useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { createEntry, getEntry, updateEntry } from "../api/stock";
 import EntryForm from "../components/EntryForm";
 import Reveal from "../components/Reveal";
 import { LOCATION_BY_KEY, kindLabel } from "../constants/locations";
 import { changedFields, emptyForm, formFromEntry, toBody } from "../lib/entryForm";
-import { fmtNum, fmtWeight, todayISO } from "../lib/format";
+import { fmtNum, fmtWeight } from "../lib/format";
 import { useLoad } from "../lib/useLoad";
+import { useToday } from "../lib/useToday";
 
 /** /entries/new?location=YARD&date=2026-12-07   and   /entries/:id/edit (admin) */
 export default function EntryPage() {
   const { id } = useParams();
-  const [maxDate] = useState(() => todayISO());
+  const maxDate = useToday();
   return id ? <EditEntry id={id} maxDate={maxDate} /> : <NewEntry maxDate={maxDate} />;
 }
 

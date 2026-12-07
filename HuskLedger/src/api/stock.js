@@ -3,6 +3,9 @@ import { apiRequest } from "./client";
 const query = (params) =>
   new URLSearchParams(Object.entries(params).filter(([, value]) => value)).toString();
 
+/** { mill_bag_qtl } from the server settings, for the milling preview. */
+export const getConfig = () => apiRequest("/config");
+
 export const getToday = (date) => apiRequest(`/stock/today?${query({ date })}`);
 export const getLedger = (month, location) => apiRequest(`/stock/ledger?${query({ month, location })}`);
 export const getMaster = (month) => apiRequest(`/stock/master?${query({ month })}`);

@@ -1,7 +1,9 @@
 import { useState } from "react";
-import { LOCATIONS, LOCATION_BY_KEY } from "../constants/locations";
+import { getConfig } from "../api/stock";
+import { LOCATIONS, LOCATION_BY_KEY, MILL_BAG_QTL } from "../constants/locations";
 import { fmtNum, millQtl } from "../lib/format";
 import { emptyForm, fieldErrors } from "../lib/entryForm";
+import { useLoad } from "../lib/useLoad";
 
 const stopWheel = (e) => e.currentTarget.blur(); // scrolling must never change a number
 
@@ -15,6 +17,8 @@ export default function EntryForm({ initial, maxDate, submitLabel, onSubmit }) {
   const [errors, setErrors] = useState({});
   const [message, setMessage] = useState(null); // {tone, text}
   const [saving, setSaving] = useState(false);
+  const config = useLoad("config", getConfig);
+  const bagQtl = config.data?.mill_bag_qtl ?? MILL_BAG_QTL; // server setting once loaded
 
   const loc = LOCATION_BY_KEY[form.location];
   const set = (field) => (e) => setForm((prev) => ({ ...prev, [field]: e.target.value }));
@@ -38,7 +42,7 @@ export default function EntryForm({ initial, maxDate, submitLabel, onSubmit }) {
     }
   };
 
-  const qtl = millQtl(form.bags, form.loose_qtl);
+  const qtl = millQtl(form.bags, form.loose_qtl, bagQtl);
 
   return (
     <form onSubmit={handleSubmit} noValidate className="glass space-y-6 p-6 sm:p-8">
@@ -105,7 +109,7 @@ export default function EntryForm({ initial, maxDate, submitLabel, onSubmit }) {
 
       {loc.mill && (
         <p className="font-mono text-sm text-white/60" aria-live="polite">
-          = {fmtNum(qtl)} qtl · {fmtNum(qtl * 100)} kg <span className="font-sans text-white/40">(final value calculated by the server)</span>
+          = {fmtNum(qtl)} qtl · {fmtNum(qtl * 100)} kg <span className="font-sans text-white/40">({fmtNum(bagQtl)} qtl per bag)</span>
           <FieldError text={errors.kg} />
         </p>
       )}
