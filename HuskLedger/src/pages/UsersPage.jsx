@@ -101,7 +101,7 @@ export default function UsersPage() {
         {users.loading && <p className="text-sm text-white/50">Loading…</p>}
         {users.error && <p role="alert" className="alert-error">{users.error.message}</p>}
         {users.data && (
-          <div className="glass overflow-x-auto" data-lenis-prevent>
+          <div className="glass overflow-x-auto">
             <table className="data-table" data-testid="users-table">
               <thead>
                 <tr>

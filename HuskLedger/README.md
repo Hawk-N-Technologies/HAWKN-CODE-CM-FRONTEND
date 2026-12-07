@@ -47,12 +47,12 @@ The production build needs no settings: it always calls `/api/v1` on its own add
 **Download Excel** (Ledger page) saves `HuskLedger_YYYY-MM.xlsx` for the chosen month: Master, one sheet per location, and all entries.
 
 Milling locations show **qtl**; Yard and Loading Point show **kg** (as in the Excel sheets). The server does every calculation;
-the qtl shown while typing is a preview using 0.35 qtl per bag.
+the qtl shown while typing uses the server's bag weight (`HL_MILL_BAG_QTL`, from `/api/v1/config`).
 
 ## Look
 
 Dark liquid-glass UI: `.glass` panels, `.btn-metal` brushed-steel buttons, `.field` inputs (all in `src/styles/app.css`).
-`<Reveal>` blurs sections in on scroll, `<Backdrop>` is the parallax layer, and Lenis gives smooth scrolling.
+`<Reveal>` blurs sections in as they scroll into view: the only animation. `<Backdrop>` is a static glow behind the glass; scrolling is the browser's own.
 All motion respects the OS "reduce motion" setting.
 
 ## Layout
@@ -63,7 +63,13 @@ src/
   auth/           AuthProvider (who is signed in), RequireAuth (route guard), roles
   components/     AppShell, Backdrop, Reveal, PageMessage, EntryForm, EntriesTable
   constants/      locations (keys match the backend)
-  lib/            format.js (dates, kg/qtl), entryForm.js (form <-> API), useLoad.js (data loading)
+  lib/            format.js (dates, kg/qtl), entryForm.js (form <-> API), useLoad.js (data loading), useToday.js (date that follows the clock)
   pages/          one file per screen
   styles/         app.css (theme + glass/metal classes)
 ```
+
+## Deployment
+
+Build with `npm ci && npm run build` and serve `dist/` with nginx: see `deploy/nginx.conf.example`
+(same address for the app and `/api`, `/admin`, `/static`, which go to the HuskLedger backend on port 8020).
+Full steps: `docs/DEPLOYMENT.md` in the backend repo's `HuskLedger/` folder.

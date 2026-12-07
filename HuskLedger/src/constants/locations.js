@@ -8,7 +8,8 @@ export const LOCATIONS = [
 
 export const LOCATION_BY_KEY = Object.fromEntries(LOCATIONS.map((loc) => [loc.key, loc]));
 
-// Preview only. The server calculates the real kg from its HL_MILL_BAG_QTL setting (default 0.35).
+// Fallback for the live preview until /config answers. The server always calculates the saved kg
+// from its HL_MILL_BAG_QTL setting, and the form uses that value once loaded.
 export const MILL_BAG_QTL = 0.35;
 
 export const kindLabel = (location, kind) => {

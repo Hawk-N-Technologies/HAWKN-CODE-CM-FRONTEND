@@ -38,7 +38,7 @@ export default function EntriesTable({ result, showLocation = false, showDate = 
   return (
     <>
       {error && <p role="alert" className="alert-error mt-3">{error}</p>}
-      <div className="glass mt-3 overflow-x-auto" data-lenis-prevent>
+      <div className="glass mt-3 overflow-x-auto">
         <table className="data-table">
           <thead>
             <tr>
