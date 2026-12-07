@@ -38,7 +38,13 @@ The production build needs no settings: it always calls `/api/v1` on its own add
 | Route | Who | What |
 | --- | --- | --- |
 | `/login` | Everyone | Sign in |
-| `/` | Admin, User | Today: stock per location (live from phase 3) |
+| `/` | Admin, User | Today: closing stock per location (any past date), total closing, and that day's entries |
+| `/entries/new?location=YARD&date=` | Admin, User | New entry. Yard / Loading: bags + kg. Thick / Thin husk: bags + loose qtl + batch no. (qtl shown live) |
+| `/ledger?month=2026-12&view=YARD` | Admin, User | One row per day (opening / in / out / closing) per location, or `view=MASTER` for the master report, plus the month's entries |
+| `/entries/:id/edit` | Admin | Edit an entry (only changed fields are sent). Admins can also delete from any entries list |
+
+Milling locations show **qtl**; Yard and Loading Point show **kg** (as in the Excel sheets). The server does every calculation;
+the qtl shown while typing is a preview using 0.35 qtl per bag.
 
 ## Look
 
@@ -52,8 +58,9 @@ All motion respects the OS "reduce motion" setting.
 src/
   api/            client.js (all backend calls, CSRF, errors), auth.js
   auth/           AuthProvider (who is signed in), RequireAuth (route guard), roles
-  components/     AppShell, Backdrop, Reveal, PageMessage
-  constants/      locations
+  components/     AppShell, Backdrop, Reveal, PageMessage, EntryForm, EntriesTable
+  constants/      locations (keys match the backend)
+  lib/            format.js (dates, kg/qtl), entryForm.js (form <-> API), useLoad.js (data loading)
   pages/          one file per screen
   styles/         app.css (theme + glass/metal classes)
 ```

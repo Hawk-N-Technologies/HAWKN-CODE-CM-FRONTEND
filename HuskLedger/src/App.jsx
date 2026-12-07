@@ -3,8 +3,11 @@ import { ReactLenis } from "lenis/react";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import AuthProvider from "./auth/AuthProvider";
 import RequireAuth from "./auth/RequireAuth";
+import { ROLES } from "./auth/roles";
 import AppShell from "./components/AppShell";
 import Backdrop from "./components/Backdrop";
+import EntryPage from "./pages/EntryPage";
+import LedgerPage from "./pages/LedgerPage";
 import LoginPage from "./pages/LoginPage";
 import NotFoundPage from "./pages/NotFoundPage";
 import TodayPage from "./pages/TodayPage";
@@ -27,6 +30,16 @@ export default function App() {
                 }
               >
                 <Route index element={<TodayPage />} />
+                <Route path="ledger" element={<LedgerPage />} />
+                <Route path="entries/new" element={<EntryPage />} />
+                <Route
+                  path="entries/:id/edit"
+                  element={
+                    <RequireAuth roles={[ROLES.ADMIN]}>
+                      <EntryPage />
+                    </RequireAuth>
+                  }
+                />
               </Route>
               <Route path="*" element={<NotFoundPage />} />
             </Routes>
