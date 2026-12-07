@@ -11,6 +11,7 @@ import LedgerPage from "./pages/LedgerPage";
 import LoginPage from "./pages/LoginPage";
 import NotFoundPage from "./pages/NotFoundPage";
 import TodayPage from "./pages/TodayPage";
+import UsersPage from "./pages/UsersPage";
 
 export default function App() {
   return (
@@ -32,6 +33,14 @@ export default function App() {
                 <Route index element={<TodayPage />} />
                 <Route path="ledger" element={<LedgerPage />} />
                 <Route path="entries/new" element={<EntryPage />} />
+                <Route
+                  path="users"
+                  element={
+                    <RequireAuth roles={[ROLES.ADMIN]}>
+                      <UsersPage />
+                    </RequireAuth>
+                  }
+                />
                 <Route
                   path="entries/:id/edit"
                   element={

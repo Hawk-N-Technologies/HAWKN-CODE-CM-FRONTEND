@@ -14,3 +14,16 @@ export const createEntry = (body) => apiRequest("/entries", { method: "POST", bo
 export const updateEntry = (id, body) =>
   apiRequest(`/entries/${encodeURIComponent(id)}`, { method: "PATCH", body });
 export const deleteEntry = (id) => apiRequest(`/entries/${encodeURIComponent(id)}`, { method: "DELETE" });
+
+/** Downloads HuskLedger_YYYY-MM.xlsx (Master, one sheet per location, Entries). */
+export async function downloadMonthExcel(month) {
+  const file = await apiRequest(`/export/month?${query({ month })}`, { blob: true });
+  const url = URL.createObjectURL(file);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `HuskLedger_${month}.xlsx`;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000); // give the browser time to start the download
+}
