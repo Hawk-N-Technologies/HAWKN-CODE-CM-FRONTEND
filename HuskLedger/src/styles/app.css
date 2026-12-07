@@ -23,13 +23,6 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-button,
-input,
-select,
-textarea {
-  font: inherit;
-}
-
 :focus-visible {
   outline: 2px solid var(--color-husk);
   outline-offset: 2px;
@@ -103,6 +96,61 @@ textarea {
 
   .alert-error { border-radius: 10px; padding: 0.7rem 0.9rem; font-size: 0.875rem; color: #fecaca; background: rgb(220 38 38 / 0.15); border: 1px solid rgb(220 38 38 / 0.35); }
   .alert-warn { border-radius: 10px; padding: 0.7rem 0.9rem; font-size: 0.875rem; color: #fde68a; background: rgb(217 119 6 / 0.15); border: 1px solid rgb(217 119 6 / 0.35); }
+
+  .alert-ok { border-radius: 10px; padding: 0.7rem 0.9rem; font-size: 0.875rem; color: #bbf7d0; background: rgb(22 163 74 / 0.15); border: 1px solid rgb(22 163 74 / 0.35); }
+
+  .btn-danger {
+    height: 2.25rem;
+    padding: 0 0.9rem;
+    border-radius: 9px;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: #fecaca;
+    border: 1px solid rgb(220 38 38 / 0.5);
+    background: rgb(220 38 38 / 0.2);
+  }
+  .btn-danger:hover { background: rgb(220 38 38 / 0.32); }
+  .btn-danger:disabled { opacity: 0.5; }
+
+  /* Segmented radio choice (location, In/Out) */
+  .choice {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 2.75rem;
+    padding: 0 0.75rem;
+    border-radius: 10px;
+    font-size: 0.875rem;
+    text-align: center;
+    cursor: pointer;
+    border: 1px solid rgb(255 255 255 / 0.1);
+    background: rgb(0 0 0 / 0.2);
+    transition: background 0.15s, border-color 0.15s;
+  }
+  .choice:hover { background: rgb(255 255 255 / 0.06); }
+  .choice:focus-within { outline: 2px solid var(--color-husk); outline-offset: 2px; }
+  .choice-on,
+  .choice-on:hover { color: #121418; font-weight: 600; border-color: #8b929c; background: linear-gradient(180deg, #f4f5f7 0%, #c9ced6 45%, #a7aeb8 55%, #dfe3e8 100%); }
+
+  .nav-link { padding: 0.35rem 0.75rem; border-radius: 8px; color: rgb(255 255 255 / 0.6); transition: background 0.15s, color 0.15s; }
+  .nav-link:hover { color: #fff; background: rgb(255 255 255 / 0.06); }
+  .nav-on { color: #fff; background: rgb(255 255 255 / 0.1); }
+
+  .tab { height: 2.25rem; padding: 0 1rem; border-radius: 999px; font-size: 0.8125rem; color: rgb(255 255 255 / 0.7); border: 1px solid rgb(255 255 255 / 0.12); background: rgb(255 255 255 / 0.04); }
+  .tab:hover { background: rgb(255 255 255 / 0.1); }
+  .tab-on,
+  .tab-on:hover { color: #121418; font-weight: 600; border-color: #8b929c; background: linear-gradient(180deg, #f4f5f7 0%, #c9ced6 45%, #a7aeb8 55%, #dfe3e8 100%); }
+
+  .pill-in, .pill-out { display: inline-block; padding: 0.1rem 0.5rem; border-radius: 999px; font-size: 0.75rem; }
+  .pill-in { color: #bbf7d0; background: rgb(22 163 74 / 0.18); }
+  .pill-out { color: #fde68a; background: rgb(217 119 6 / 0.18); }
+
+  .data-table { width: 100%; border-collapse: collapse; font-size: 0.8125rem; white-space: nowrap; }
+  .data-table th { padding: 0.6rem 0.75rem; text-align: left; font-weight: 500; color: rgb(255 255 255 / 0.55); border-bottom: 1px solid rgb(255 255 255 / 0.1); }
+  .data-table td { padding: 0.5rem 0.75rem; border-bottom: 1px solid rgb(255 255 255 / 0.05); }
+  .data-table tbody tr:hover { background: rgb(255 255 255 / 0.03); }
+  .data-table .num { text-align: right; }
+  .data-table td.num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 }
 
 @media (prefers-reduced-motion: reduce) {

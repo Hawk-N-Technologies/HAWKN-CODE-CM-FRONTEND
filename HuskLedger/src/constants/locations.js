@@ -1,7 +1,17 @@
-// The four stock locations. Keys must match the backend (phase 2).
+// The four stock locations. Keys match the backend (`Location` in apps/stock/models.py).
 export const LOCATIONS = [
-  { key: "yard", label: "Yard", unit: "kg" },
-  { key: "loading", label: "Loading Point", unit: "kg" },
-  { key: "mill_thick", label: "Thick Husk", unit: "qtl" },
-  { key: "mill_thin", label: "Thin Husk", unit: "qtl" },
+  { key: "YARD", label: "Yard", mill: false, inLabel: "In", outLabel: "Out" },
+  { key: "LOADING", label: "Loading Point", mill: false, inLabel: "In", outLabel: "Consumption" },
+  { key: "MILL_THICK", label: "Thick Husk", mill: true, inLabel: "Produced", outLabel: "Moved out" },
+  { key: "MILL_THIN", label: "Thin Husk", mill: true, inLabel: "Produced", outLabel: "Moved out" },
 ];
+
+export const LOCATION_BY_KEY = Object.fromEntries(LOCATIONS.map((loc) => [loc.key, loc]));
+
+// Preview only. The server calculates the real kg from its HL_MILL_BAG_QTL setting (default 0.35).
+export const MILL_BAG_QTL = 0.35;
+
+export const kindLabel = (location, kind) => {
+  const loc = LOCATION_BY_KEY[location];
+  return kind === "IN" ? loc.inLabel : loc.outLabel;
+};
