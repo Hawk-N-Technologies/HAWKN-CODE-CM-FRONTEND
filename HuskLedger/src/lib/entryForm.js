@@ -56,11 +56,11 @@ export function changedFields(form, entry) {
   );
 }
 
-/** ApiError.errors [{field, message}] -> {field: message} (first message per field). */
+/** ApiError.errors [{field, message}] -> {field: "all messages for that field"}. */
 export function fieldErrors(err) {
   const out = {};
   for (const { field, message } of err?.errors || []) {
-    if (!(field in out)) out[field] = message;
+    out[field] = out[field] ? `${out[field]} ${message}` : message;
   }
   return out;
 }

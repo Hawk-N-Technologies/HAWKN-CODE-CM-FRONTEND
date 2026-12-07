@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { getLedger, getMaster, listEntries } from "../api/stock";
+import { downloadMonthExcel, getLedger, getMaster, listEntries } from "../api/stock";
 import EntriesTable from "../components/EntriesTable";
 import Reveal from "../components/Reveal";
 import { LOCATIONS, LOCATION_BY_KEY } from "../constants/locations";
@@ -16,6 +16,17 @@ export default function LedgerPage() {
   const month = /^\d{4}-\d{2}$/.test(params.get("month") || "") ? params.get("month") : maxMonth;
   const view = VIEWS.some((v) => v.key === params.get("view")) ? params.get("view") : "YARD";
   const go = (next) => setParams({ month, view, ...next }, { replace: true });
+  const [download, setDownload] = useState({ busy: false, error: "" });
+
+  const handleDownload = async () => {
+    setDownload({ busy: true, error: "" });
+    try {
+      await downloadMonthExcel(month);
+      setDownload({ busy: false, error: "" });
+    } catch (err) {
+      setDownload({ busy: false, error: err.message || "Download failed." });
+    }
+  };
 
   return (
     <>
@@ -24,11 +35,22 @@ export default function LedgerPage() {
           <p className="text-sm text-white/50">{monthLabel(month)}</p>
           <h1 className="mt-1 text-3xl font-semibold tracking-tight">Ledger</h1>
         </div>
-        <label className="text-sm text-white/60">
-          Month
-          <input type="month" max={maxMonth} value={month} onChange={(e) => e.target.value && go({ month: e.target.value })} className="field mt-1 w-44" />
-        </label>
+        <div className="flex items-end gap-3">
+          <label className="text-sm text-white/60">
+            Month
+            <input type="month" max={maxMonth} value={month} onChange={(e) => e.target.value && go({ month: e.target.value })} className="field mt-1 w-44" />
+          </label>
+          <button type="button" onClick={handleDownload} disabled={download.busy} className="btn-metal">
+            {download.busy ? "Preparing…" : "Download Excel"}
+          </button>
+        </div>
       </Reveal>
+
+      {download.error && (
+        <p role="alert" className="alert-error mt-4">
+          {download.error}
+        </p>
+      )}
 
       <div role="tablist" aria-label="Ledger view" className="mt-6 flex flex-wrap gap-2">
         {VIEWS.map((v) => (

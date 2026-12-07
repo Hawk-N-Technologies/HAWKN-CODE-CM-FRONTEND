@@ -1,10 +1,11 @@
 import { Link, Outlet, useLocation } from "react-router-dom";
-import { ROLE_LABEL } from "../auth/roles";
+import { ROLES, ROLE_LABEL } from "../auth/roles";
 import { useAuth } from "../auth/useAuth";
 
 const NAV = [
   { to: "/", label: "Today" },
   { to: "/ledger", label: "Ledger" },
+  { to: "/users", label: "Users", adminOnly: true },
 ];
 
 export default function AppShell() {
@@ -18,7 +19,7 @@ export default function AppShell() {
             Husk<span className="text-husk">Ledger</span>
           </Link>
           <nav className="flex gap-1 text-sm">
-            {NAV.map((item) => (
+            {NAV.filter((item) => !item.adminOnly || user.role === ROLES.ADMIN).map((item) => (
               <Link key={item.to} to={item.to} aria-current={pathname === item.to ? "page" : undefined} className={`nav-link ${pathname === item.to ? "nav-on" : ""}`}>
                 {item.label}
               </Link>

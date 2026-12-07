@@ -34,8 +34,9 @@ function readCookie(name) {
 
 /**
  * full: true returns the whole response ({data, pagination, message}) instead of only `data`.
+ * blob: true returns a file response (e.g. the Excel export) as a Blob; errors still come back as ApiError.
  */
-export async function apiRequest(path, { method = "GET", body, signal, full = false } = {}) {
+export async function apiRequest(path, { method = "GET", body, signal, full = false, blob = false } = {}) {
   const upperMethod = method.toUpperCase();
   const headers = { Accept: "application/json" };
 
@@ -66,6 +67,7 @@ export async function apiRequest(path, { method = "GET", body, signal, full = fa
   }
 
   const isJson = (response.headers.get("content-type") || "").includes("application/json");
+  if (blob && response.ok && !isJson) return response.blob();
   const payload = isJson ? await response.json().catch(() => null) : null;
 
   if (response.ok && payload?.success !== false) {

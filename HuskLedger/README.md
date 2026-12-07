@@ -42,6 +42,9 @@ The production build needs no settings: it always calls `/api/v1` on its own add
 | `/entries/new?location=YARD&date=` | Admin, User | New entry. Yard / Loading: bags + kg. Thick / Thin husk: bags + loose qtl + batch no. (qtl shown live) |
 | `/ledger?month=2026-12&view=YARD` | Admin, User | One row per day (opening / in / out / closing) per location, or `view=MASTER` for the master report, plus the month's entries |
 | `/entries/:id/edit` | Admin | Edit an entry (only changed fields are sent). Admins can also delete from any entries list |
+| `/users` | Admin | Add users, reset passwords, switch Admin/User, deactivate (never delete) |
+
+**Download Excel** (Ledger page) saves `HuskLedger_YYYY-MM.xlsx` for the chosen month: Master, one sheet per location, and all entries.
 
 Milling locations show **qtl**; Yard and Loading Point show **kg** (as in the Excel sheets). The server does every calculation;
 the qtl shown while typing is a preview using 0.35 qtl per bag.
@@ -56,7 +59,7 @@ All motion respects the OS "reduce motion" setting.
 
 ```
 src/
-  api/            client.js (all backend calls, CSRF, errors), auth.js
+  api/            client.js (all backend calls, CSRF, errors), auth.js, stock.js, users.js
   auth/           AuthProvider (who is signed in), RequireAuth (route guard), roles
   components/     AppShell, Backdrop, Reveal, PageMessage, EntryForm, EntriesTable
   constants/      locations (keys match the backend)
