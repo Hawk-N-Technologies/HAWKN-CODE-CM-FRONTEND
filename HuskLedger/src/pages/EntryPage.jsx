@@ -18,6 +18,8 @@ export default function EntryPage() {
 function NewEntry({ maxDate }) {
   const [params] = useSearchParams();
   const date = params.get("date");
+  const weightUnit = params.get("unit") === "qtl" && params.get("location") === "LOADING" ? "qtl" : "kg";
+  const lockLocation = Boolean(params.get("location"));
   const initial = emptyForm(date && date <= maxDate ? date : maxDate, params.get("location") || "YARD");
 
   const save = async (form) => {
@@ -25,14 +27,14 @@ function NewEntry({ maxDate }) {
     const loc = LOCATION_BY_KEY[saved.location];
     return {
       reset: true,
-      message: `Saved: ${loc.label} ${kindLabel(saved.location, saved.kind)} · ${fmtNum(saved.bags)} bags · ${fmtWeight(saved.kg, loc.mill)}`,
+      message: `Saved: ${loc.label} ${kindLabel(saved.location, saved.kind)} · ${fmtNum(saved.bags)} bags · ${weightUnit === "qtl" ? `${fmtNum(Number(saved.kg) / 100)} qtl` : fmtWeight(saved.kg, loc.mill)}` ,
     };
   };
 
   return (
     <Page title="New entry">
       {/* key: a new link (other location/date) starts a fresh form */}
-      <EntryForm key={params.toString()} initial={initial} maxDate={maxDate} submitLabel="Save entry" onSubmit={save} />
+      <EntryForm key={params.toString()} initial={initial} maxDate={maxDate} submitLabel="Save entry" onSubmit={save} weightUnit={weightUnit} lockLocation={lockLocation} />
     </Page>
   );
 }
@@ -45,7 +47,7 @@ function EditEntry({ id, maxDate }) {
     const changes = changedFields(form, entry);
     if (Object.keys(changes).length === 0) return { message: "Nothing changed." };
     const saved = await updateEntry(entry.id, changes);
-    navigate(`/ledger?month=${saved.date.slice(0, 7)}&view=${saved.location}`, { replace: true });
+    navigate(saved.location === "MILL_THICK" || saved.location === "MILL_THIN" ? `/milling-unit?month=${saved.date.slice(0, 7)}` : `/?month=${saved.date.slice(0, 7)}`, { replace: true });
     return null;
   };
 

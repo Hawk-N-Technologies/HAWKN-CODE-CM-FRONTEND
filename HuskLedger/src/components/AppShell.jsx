@@ -3,8 +3,9 @@ import { ROLES, ROLE_LABEL } from "../auth/roles";
 import { useAuth } from "../auth/useAuth";
 
 const NAV = [
-  { to: "/", label: "Today" },
-  { to: "/ledger", label: "Ledger" },
+  { to: "/", label: "Bought Out - Husk Stock Report" },
+  { to: "/master", label: "Husk Stock Master Report" },
+  { to: "/milling-unit", label: "Milling Unit Husk Report" },
   { to: "/users", label: "Users", adminOnly: true },
 ];
 
@@ -18,9 +19,9 @@ export default function AppShell() {
           <Link to="/" className="font-semibold tracking-tight">
             Husk<span className="text-husk">Ledger</span>
           </Link>
-          <nav className="flex gap-1 text-sm">
+          <nav className="flex flex-wrap gap-1 text-sm">
             {NAV.filter((item) => !item.adminOnly || user.role === ROLES.ADMIN).map((item) => (
-              <Link key={item.to} to={item.to} aria-current={pathname === item.to ? "page" : undefined} className={`nav-link ${pathname === item.to ? "nav-on" : ""}`}>
+              <Link key={item.to} to={item.to} aria-current={(pathname === item.to || (item.to === "/" && pathname === "/bought-out")) ? "page" : undefined} className={`nav-link ${(pathname === item.to || (item.to === "/" && pathname === "/bought-out")) ? "nav-on" : ""}`}>
                 {item.label}
               </Link>
             ))}
