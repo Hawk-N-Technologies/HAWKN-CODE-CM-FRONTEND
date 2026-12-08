@@ -151,7 +151,7 @@ body {
   .data-table td { padding: 0.5rem 0.75rem; border-bottom: 1px solid rgb(255 255 255 / 0.05); }
   .data-table tbody tr:hover { background: rgb(255 255 255 / 0.03); }
   .data-table .num { text-align: right; }
-  .data-table td.num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+  .data-table td.num { font-family: var(--font-mono); font-size: 0.9375rem; font-weight: 500; color: rgb(255 255 255 / 0.92); font-variant-numeric: tabular-nums; }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -7,6 +7,9 @@ import AppShell from "./components/AppShell";
 import Backdrop from "./components/Backdrop";
 import EntryPage from "./pages/EntryPage";
 import LedgerPage from "./pages/LedgerPage";
+import BoughtOutPage from "./pages/BoughtOutPage";
+import MasterReportPage from "./pages/MasterReportPage";
+import MillingUnitPage from "./pages/MillingUnitPage";
 import LoginPage from "./pages/LoginPage";
 import NotFoundPage from "./pages/NotFoundPage";
 import TodayPage from "./pages/TodayPage";
@@ -28,7 +31,11 @@ export default function App() {
                 </RequireAuth>
               }
             >
-              <Route index element={<TodayPage />} />
+              <Route index element={<BoughtOutPage />} />
+              <Route path="bought-out" element={<BoughtOutPage />} />
+              <Route path="master" element={<MasterReportPage />} />
+              <Route path="milling-unit" element={<MillingUnitPage />} />
+              <Route path="today" element={<TodayPage />} />
               <Route path="ledger" element={<LedgerPage />} />
               <Route path="entries/new" element={<EntryPage />} />
               <Route

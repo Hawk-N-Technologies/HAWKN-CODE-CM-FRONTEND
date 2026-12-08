@@ -1,9 +1,9 @@
 // The four stock locations. Keys match the backend (`Location` in apps/stock/models.py).
 export const LOCATIONS = [
-  { key: "YARD", label: "Yard", mill: false, inLabel: "In", outLabel: "Out" },
-  { key: "LOADING", label: "Loading Point", mill: false, inLabel: "In", outLabel: "Consumption" },
-  { key: "MILL_THICK", label: "Thick Husk", mill: true, inLabel: "Produced", outLabel: "Moved out" },
-  { key: "MILL_THIN", label: "Thin Husk", mill: true, inLabel: "Produced", outLabel: "Moved out" },
+  { key: "YARD", label: "Yard", mill: false, inLabel: "IN", outLabel: "OUT" },
+  { key: "LOADING", label: "Loading Point", mill: false, inLabel: "IN", outLabel: "Consumption" },
+  { key: "MILL_THICK", label: "Thick Husk", mill: true, inLabel: "New Milling Stock Details", outLabel: "OUT" },
+  { key: "MILL_THIN", label: "Thin Husk", mill: true, inLabel: "New Milling Stock Details", outLabel: "OUT" },
 ];
 
 export const LOCATION_BY_KEY = Object.fromEntries(LOCATIONS.map((loc) => [loc.key, loc]));
