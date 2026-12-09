@@ -1,15 +1,16 @@
 import { useSearchParams, Link } from "react-router-dom";
-import { getLedger } from "../api/stock";
+import { getLedger, listEntries } from "../api/stock";
 import Reveal from "../components/Reveal";
+import EntriesTable from "../components/EntriesTable";
 import { useLoad } from "../lib/useLoad";
 import { useToday } from "../lib/useToday";
 import { fmtNum, monthLabel, shortDate } from "../lib/format";
 
 export default function BoughtOutPage() {
-  const maxMonth = useToday().slice(0, 7);
+  const maxDate = useToday();
+  const maxMonth = maxDate.slice(0, 7);
   const [params, setParams] = useSearchParams();
   const month = /^\d{4}-\d{2}$/.test(params.get("month") || "") ? params.get("month") : maxMonth;
-  const setMonth = (value) => setParams(value ? { month: value } : {}, { replace: true });
 
   return (
     <>
@@ -19,8 +20,9 @@ export default function BoughtOutPage() {
           <h1 className="mt-1 text-3xl font-semibold tracking-tight">Bought Out - Husk Stock Report</h1>
         </div>
         <label className="text-sm text-white/60">
-          Month
-          <input type="month" max={maxMonth} value={month} onChange={(e) => setMonth(e.target.value)} className="field mt-1 w-44" />
+          Select date
+          <input type="date" max={maxDate} value={params.get("date") || `${month}-01`} onChange={(e) => e.target.value && setParams({ month: e.target.value.slice(0, 7), date: e.target.value }, { replace: true })} className="field mt-1 w-48" />
+          <span className="mt-1 block text-xs text-white/40">Choose any date in the month to view that month.</span>
         </label>
       </Reveal>
       <ReportSection title="Yard Husk Stock Details" location="YARD" month={month} outLabel="OUT" />
@@ -45,26 +47,27 @@ function ReportSection({ title, location, month, outLabel }) {
             <thead>
               <tr>
                 <th rowSpan={2}>Date</th>
+                <th colSpan={2} className="text-center">OPENING</th>
                 <th colSpan={2} className="text-center">IN</th>
                 <th colSpan={location === "YARD" ? 3 : 2} className="text-center">{outLabel}</th>
                 <th colSpan={2} className="text-center">CLOSING</th>
               </tr>
               <tr>
                 <th className="num">Husk stock (In Bags)</th><th className="num">Husk Stock (In Kgs)</th>
+                <th className="num">Husk stock (In Bags)</th><th className="num">Husk Stock (In Kgs)</th>
                 <th className="num">Husk stock (In Bags)</th><th className="num">Husk Stock (In Kgs)</th>{location === "YARD" && <th className="num">Avg .WT</th>}
                 <th className="num">Husk stock (In Bags)</th><th className="num">Husk Stock (In Kgs)</th>
               </tr>
             </thead>
             <tbody>
-              {report.data.days.length === 0 && <tr><td colSpan={location === "YARD" ? 8 : 7} className="text-white/50">No days to show yet for this month.</td></tr>}
+              {report.data.days.length === 0 && <tr><td colSpan={location === "YARD" ? 10 : 9} className="text-white/50">No days to show yet for this month.</td></tr>}
               {report.data.days.map((day) => {
-                const inBags = Number(day.opening.bags) + Number(day.in.bags);
-                const inKg = Number(day.opening.kg) + Number(day.in.kg);
                 const average = Number(day.out.bags) ? Number(day.out.kg) / Number(day.out.bags) : null;
                 return (
                   <tr key={day.date}>
                     <td className="font-mono">{shortDate(day.date)}</td>
-                    <td className="num">{fmtNum(inBags)}</td><td className="num">{fmtNum(inKg)}</td>
+                    <td className="num">{fmtNum(day.opening.bags)}</td><td className="num">{fmtNum(day.opening.kg)}</td>
+                    <td className="num">{fmtNum(day.in.bags)}</td><td className="num">{fmtNum(day.in.kg)}</td>
                     <td className="num">{fmtNum(day.out.bags)}</td><td className="num">{fmtNum(day.out.kg)}</td>{location === "YARD" && <td className="num">{average == null ? "—" : fmtNum(average)}</td>}
                     <td className="num">{fmtNum(day.closing.bags)}</td><td className="num">{fmtNum(day.closing.kg)}</td>
                   </tr>
@@ -74,6 +77,13 @@ function ReportSection({ title, location, month, outLabel }) {
           </table>
         </div>
       )}
+      <h3 className="mt-5 text-base font-semibold">Entries · {title}</h3>
+      <EntriesForLocation month={month} location={location} onChanged={report.reload} />
     </Reveal>
   );
+}
+
+function EntriesForLocation({ month, location, onChanged }) {
+  const entries = useLoad(`bought-out-entries:${month}:${location}`, () => listEntries({ month, location }));
+  return <EntriesTable result={entries} showDate onChanged={() => { entries.reload(); onChanged?.(); }} />;
 }
