@@ -12,7 +12,8 @@ const VIEWS = [...LOCATIONS.map((l) => ({ key: l.key, label: l.label })), { key:
 
 /** /ledger?month=2026-12&view=YARD|LOADING|MILL_THICK|MILL_THIN|MASTER */
 export default function LedgerPage() {
-  const maxMonth = useToday().slice(0, 7);
+  const maxDate = useToday();
+  const maxMonth = maxDate.slice(0, 7);
   const [params, setParams] = useSearchParams();
   const month = /^\d{4}-\d{2}$/.test(params.get("month") || "") ? params.get("month") : maxMonth;
   const view = VIEWS.some((v) => v.key === params.get("view")) ? params.get("view") : "YARD";
@@ -38,8 +39,9 @@ export default function LedgerPage() {
         </div>
         <div className="flex items-end gap-3">
           <label className="text-sm text-white/60">
-            Month
-            <input type="month" max={maxMonth} value={month} onChange={(e) => e.target.value && go({ month: e.target.value })} className="field mt-1 w-44" />
+            Select date
+            <input type="date" max={maxDate} value={params.get("date") || `${month}-01`} onChange={(e) => e.target.value && go({ month: e.target.value.slice(0, 7), date: e.target.value })} className="field mt-1 w-48" />
+          <span className="mt-1 block text-xs text-white/40">Choose any date in the month to view that month.</span>
           </label>
           <button type="button" onClick={handleDownload} disabled={download.busy} className="btn-metal">
             {download.busy ? "Preparing…" : "Download Excel"}

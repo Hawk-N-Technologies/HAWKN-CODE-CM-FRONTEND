@@ -9,6 +9,8 @@ export const getConfig = () => apiRequest("/config");
 export const getToday = (date) => apiRequest(`/stock/today?${query({ date })}`);
 export const getLedger = (month, location) => apiRequest(`/stock/ledger?${query({ month, location })}`);
 export const getMaster = (month) => apiRequest(`/stock/master?${query({ month })}`);
+export const saveReportTime = (date, time) =>
+  apiRequest("/stock/report-time", { method: "PUT", body: { date, time } });
 
 /** params: { date } or { month }, optional { location, kind } */
 export const listEntries = (params) => apiRequest(`/entries?${query(params)}`);

@@ -46,14 +46,7 @@ export default function App() {
                   </RequireAuth>
                 }
               />
-              <Route
-                path="entries/:id/edit"
-                element={
-                  <RequireAuth roles={[ROLES.ADMIN]}>
-                    <EntryPage />
-                  </RequireAuth>
-                }
-              />
+              <Route path="entries/:id/edit" element={<EntryPage />} />
             </Route>
             <Route path="*" element={<NotFoundPage />} />
           </Routes>

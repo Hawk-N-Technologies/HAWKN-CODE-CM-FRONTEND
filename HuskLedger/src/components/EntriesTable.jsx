@@ -1,18 +1,15 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { deleteEntry } from "../api/stock";
-import { ROLES } from "../auth/roles";
-import { useAuth } from "../auth/useAuth";
 import { LOCATION_BY_KEY, kindLabel } from "../constants/locations";
 import { fmtNum, fmtWeight, shortDate } from "../lib/format";
 
 /**
- * Entries list. Admins get Edit and a two-step Delete.
+ * Entries list. Both active HuskLedger roles can edit and delete entries.
  * result: { data, error, loading } from useLoad; onChanged() runs after a delete.
  */
 export default function EntriesTable({ result, showLocation = false, showDate = false, onChanged }) {
-  const { user } = useAuth();
-  const isAdmin = user?.role === ROLES.ADMIN;
+  const canManageEntries = true;
   const [confirmId, setConfirmId] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -50,7 +47,7 @@ export default function EntriesTable({ result, showLocation = false, showDate = 
               <th>Batch</th>
               <th>Note</th>
               <th>By</th>
-              {isAdmin && <th aria-label="Actions" />}
+              {canManageEntries && <th aria-label="Actions" />}
             </tr>
           </thead>
           <tbody>
@@ -68,7 +65,7 @@ export default function EntriesTable({ result, showLocation = false, showDate = 
                   <td>{e.batch_no || "—"}</td>
                   <td className="max-w-48 truncate" title={e.note}>{e.note || "—"}</td>
                   <td className="text-white/60">{e.updated_by ? `${e.created_by} → ${e.updated_by}` : e.created_by}</td>
-                  {isAdmin && (
+                  {canManageEntries && (
                     <td className="whitespace-nowrap text-right">
                       {confirmId === e.id ? (
                         <>

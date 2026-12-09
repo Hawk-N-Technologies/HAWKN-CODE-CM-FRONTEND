@@ -71,8 +71,13 @@ export default function TodayPage() {
         })}
       </div>
 
+      <div className="mt-8 grid gap-3 sm:grid-cols-2">
+        <MovementTotal title="Today's IN entries" entries={entries.data || []} kind="IN" />
+        <MovementTotal title="Today's OUT / Consumption entries" entries={entries.data || []} kind="OUT" />
+      </div>
+
       <Reveal className="mt-10">
-        <h2 className="text-lg font-semibold">Entries on {longDate(date)}</h2>
+        <h2 className="text-lg font-semibold">Today's Entries · {longDate(date)}</h2>
         <EntriesTable result={entries} showLocation onChanged={() => {
             entries.reload();
             stock.reload();
@@ -88,6 +93,21 @@ function Line({ label, value }) {
     <div className="flex justify-between gap-2">
       <dt>{label}</dt>
       <dd className="font-mono tabular-nums">{value || "—"}</dd>
+    </div>
+  );
+}
+
+
+function MovementTotal({ title, entries, kind }) {
+  const rows = entries.filter((entry) => entry.kind === kind);
+  const bags = rows.reduce((sum, entry) => sum + Number(entry.bags || 0), 0);
+  const kg = rows.reduce((sum, entry) => sum + Number(entry.kg || 0), 0);
+  return (
+    <div className="glass p-4">
+      <p className="text-sm text-white/60">{title}</p>
+      <p className="mt-2 font-mono text-xl font-semibold tabular-nums">{fmtNum(bags)} bags</p>
+      <p className="font-mono text-lg tabular-nums">{fmtNum(kg)} kg</p>
+      <p className="mt-1 text-xs text-white/40">{rows.length} entries</p>
     </div>
   );
 }

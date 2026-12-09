@@ -8,7 +8,7 @@ import { fmtNum, fmtWeight } from "../lib/format";
 import { useLoad } from "../lib/useLoad";
 import { useToday } from "../lib/useToday";
 
-/** /entries/new?location=YARD&date=2026-12-07   and   /entries/:id/edit (admin) */
+/** /entries/new?location=YARD&date=2026-12-07   and   /entries/:id/edit (any active HuskLedger user) */
 export default function EntryPage() {
   const { id } = useParams();
   const maxDate = useToday();

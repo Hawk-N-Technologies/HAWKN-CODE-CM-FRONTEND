@@ -1,12 +1,14 @@
 import { useSearchParams, Link } from "react-router-dom";
 import { listEntries, getLedger } from "../api/stock";
+import EntriesTable from "../components/EntriesTable";
 import Reveal from "../components/Reveal";
 import { useLoad } from "../lib/useLoad";
 import { useToday } from "../lib/useToday";
 import { fmtNum, monthLabel, shortDate } from "../lib/format";
 
 export default function MillingUnitPage() {
-  const maxMonth = useToday().slice(0, 7);
+  const maxDate = useToday();
+  const maxMonth = maxDate.slice(0, 7);
   const [params, setParams] = useSearchParams();
   const month = /^\d{4}-\d{2}$/.test(params.get("month") || "") ? params.get("month") : maxMonth;
   return (
@@ -17,8 +19,9 @@ export default function MillingUnitPage() {
           <h1 className="mt-1 text-3xl font-semibold tracking-tight">Milling Unit Husk Report</h1>
         </div>
         <label className="text-sm text-white/60">
-          Month
-          <input type="month" max={maxMonth} value={month} onChange={(e) => e.target.value && setParams({ month: e.target.value }, { replace: true })} className="field mt-1 w-44" />
+          Select date
+          <input type="date" max={maxDate} value={params.get("date") || `${month}-01`} onChange={(e) => e.target.value && setParams({ month: e.target.value.slice(0, 7), date: e.target.value }, { replace: true })} className="field mt-1 w-48" />
+          <span className="mt-1 block text-xs text-white/40">Choose any date in the month to view that month.</span>
         </label>
       </Reveal>
       <NewMillingStockDetails month={month} />
@@ -88,8 +91,17 @@ function NewMillingStockDetails({ month }) {
           </table>
         </div>
       )}
+      <h3 className="mt-5 text-base font-semibold">Thick Husk entries</h3>
+      <EntryList month={month} location="MILL_THICK" onChanged={result.reload} />
+      <h3 className="mt-5 text-base font-semibold">Thin Husk entries</h3>
+      <EntryList month={month} location="MILL_THIN" onChanged={result.reload} />
     </Reveal>
   );
+}
+
+function EntryList({ month, location, onChanged }) {
+  const result = useLoad(`milling-entries:${month}:${location}`, () => listEntries({ month, location }));
+  return <EntriesTable result={result} showDate onChanged={() => { result.reload(); onChanged?.(); }} />;
 }
 
 function LoadingPointDetails({ month }) {
@@ -129,6 +141,8 @@ function LoadingPointDetails({ month }) {
         </div>
       )}
       <p className="mt-3 text-xs text-white/40">IN carries forward the previous Remaining Stock plus today's receipts. Remaining Stock = IN - Consumption. 1 qtl = 100 kg.</p>
+      <h3 className="mt-5 text-base font-semibold">Loading Point entries</h3>
+      <EntryList month={month} location="LOADING" onChanged={result.reload} />
     </Reveal>
   );
 }
