@@ -1,19 +1,21 @@
 import { MotionConfig } from "motion/react";
-import { BrowserRouter, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import AuthProvider from "./auth/AuthProvider";
 import RequireAuth from "./auth/RequireAuth";
 import { ROLES } from "./auth/roles";
 import AppShell from "./components/AppShell";
 import Backdrop from "./components/Backdrop";
-import EntryPage from "./pages/EntryPage";
-import LedgerPage from "./pages/LedgerPage";
-import BoughtOutPage from "./pages/BoughtOutPage";
-import MasterReportPage from "./pages/MasterReportPage";
-import MillingUnitPage from "./pages/MillingUnitPage";
+import { AREAS } from "./constants/locations";
+import AreaPage from "./pages/AreaPage";
+import { EditEntryPage, NewEntryPage, OldNewEntryRedirect } from "./pages/EntryPage";
 import LoginPage from "./pages/LoginPage";
 import NotFoundPage from "./pages/NotFoundPage";
+import ReportPage from "./pages/ReportPage";
 import TodayPage from "./pages/TodayPage";
 import UsersPage from "./pages/UsersPage";
+
+// Addresses used before P8, so old bookmarks still land on the right page
+const OLD = { "bought-out": "/yard", "milling-unit": "/milling", master: "/report", ledger: "/yard", today: "/" };
 
 export default function App() {
   return (
@@ -31,13 +33,14 @@ export default function App() {
                 </RequireAuth>
               }
             >
-              <Route index element={<BoughtOutPage />} />
-              <Route path="bought-out" element={<BoughtOutPage />} />
-              <Route path="master" element={<MasterReportPage />} />
-              <Route path="milling-unit" element={<MillingUnitPage />} />
-              <Route path="today" element={<TodayPage />} />
-              <Route path="ledger" element={<LedgerPage />} />
-              <Route path="entries/new" element={<EntryPage />} />
+              <Route index element={<TodayPage />} />
+              {AREAS.map((a) => [
+                <Route key={a.key} path={a.path.slice(1)} element={<AreaPage key={a.key} area={a.key} />} />,
+                <Route key={`${a.key}-new`} path={`${a.path.slice(1)}/new`} element={<NewEntryPage area={a.key} />} />,
+              ])}
+              <Route path="report" element={<ReportPage />} />
+              <Route path="entries/new" element={<OldNewEntryRedirect />} />
+              <Route path="entries/:id/edit" element={<EditEntryPage />} />
               <Route
                 path="users"
                 element={
@@ -46,7 +49,9 @@ export default function App() {
                   </RequireAuth>
                 }
               />
-              <Route path="entries/:id/edit" element={<EntryPage />} />
+              {Object.entries(OLD).map(([from, to]) => (
+                <Route key={from} path={from} element={<Navigate to={to} replace />} />
+              ))}
             </Route>
             <Route path="*" element={<NotFoundPage />} />
           </Routes>

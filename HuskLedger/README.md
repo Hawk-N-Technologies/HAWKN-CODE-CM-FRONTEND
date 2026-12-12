@@ -38,16 +38,27 @@ The production build needs no settings: it always calls `/api/v1` on its own add
 | Route | Who | What |
 | --- | --- | --- |
 | `/login` | Everyone | Sign in |
-| `/` | Admin, User | Today: closing stock per location (any past date), total closing, and that day's entries |
-| `/entries/new?location=YARD&date=` | Admin, User | New entry. Yard / Loading: bags + kg. Thick / Thin husk: bags + loose qtl + batch no. (qtl shown live) |
-| `/ledger?month=2026-12&view=YARD` | Admin, User | One row per day (opening / in / out / closing) per location, or `view=MASTER` for the master report, plus the month's entries |
-| `/entries/:id/edit` | Admin | Edit an entry (only changed fields are sent). Admins can also delete from any entries list |
+| `/` (**Today** button, always at the top) | Admin, User | Each section's stock on a day (today by default), the total of all three, and that day's entries |
+| `/yard` | Admin, User | **Yard Husk Stock**: Opening · In (purchase) · Out (bags, avg wt, kg) · Closing, one row per day |
+| `/milling` | Admin, User | **New Milling Husk Stock** (qtl): Opening · Thick · Thin · Out (total) · Closing · Total produced |
+| `/loading` | Admin, User | **Husk Loading Area**: Opening · In (= Yard Out + New Milling Out, automatic) · Consumption · Closing |
+| `/yard/new`, `/milling/new`, `/loading/new` (`?date=`) | Admin, User | Entry page per section, with buttons to switch section |
+| `/entries/:id/edit` | Admin, User | Edit an entry (only changed fields are sent). Entry types from before P8: date and note only |
+| `/report` | Admin, User | Closing stock of the chosen sections (one, two or all three) and their exact sum |
 | `/users` | Admin | Add users, reset passwords, switch Admin/User, deactivate (never delete) |
 
-**Download Excel** (Ledger page) saves `HuskLedger_YYYY-MM.xlsx` for the chosen month: Master, one sheet per location, and all entries.
+Old addresses (`/bought-out`, `/milling-unit`, `/master`, `/ledger`, `/today`, `/entries/new?location=`) lead to the new pages.
 
-Milling locations show **qtl**; Yard and Loading Point show **kg** (as in the Excel sheets). The server does every calculation;
-the qtl shown while typing uses the server's bag weight (`HL_MILL_BAG_QTL`, from `/api/v1/config`).
+**Calendar:** every section page and the Report have **From (optional)** and **To**, kept in the address
+(`?from=&to=`). Only To = the 1st of that month to To (To = 10 Dec → 1–10 Dec). Nothing = this month so far.
+
+**Weights:** Yard, New Milling Out and Consumption take kg **or** qtl (switch next to the field). The number is sent as typed
+and the server turns qtl into kg exactly (10.8 qtl = 1080 kg). Flipping the switch moves the decimal point of the typed text,
+never through floating-point maths. Thick / thin husk: bags + loose qtl + B.No; the qtl shown while typing uses the server's
+bag weight (`HL_MILL_BAG_QTL`, from `/api/v1/config`).
+
+**Download Excel** (section pages and Report) saves `HuskLedger_<from>_to_<to>.xlsx` for the dates shown:
+the three section sheets, Report and all entries.
 
 ## Look
 
@@ -61,9 +72,10 @@ All motion respects the OS "reduce motion" setting.
 src/
   api/            client.js (all backend calls, CSRF, errors), auth.js, stock.js, users.js
   auth/           AuthProvider (who is signed in), RequireAuth (route guard), roles
-  components/     AppShell, Backdrop, Reveal, PageMessage, EntryForm, EntriesTable
-  constants/      locations (keys match the backend)
-  lib/            format.js (dates, kg/qtl), entryForm.js (form <-> API), useLoad.js (data loading), useToday.js (date that follows the clock)
+  components/     AppShell, Backdrop, Reveal, PageMessage, DateRange, EntryForm, EntriesTable
+  constants/      locations (entry locations + the 3 sections; keys match the backend)
+  lib/            format.js (dates, kg/qtl, exact decimal shift), entryForm.js (form <-> API), useLoad.js (data loading),
+                  useRange.js (From/To in the address), useToday.js (date that follows the clock)
   pages/          one file per screen
   styles/         app.css (theme + glass/metal classes)
 ```
