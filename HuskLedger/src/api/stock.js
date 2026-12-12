@@ -6,13 +6,16 @@ const query = (params) =>
 /** { mill_bag_qtl } from the server settings, for the milling preview. */
 export const getConfig = () => apiRequest("/config");
 
+/** {date, areas: [{area, label, opening, in, out, closing, ...}], total_closing} */
 export const getToday = (date) => apiRequest(`/stock/today?${query({ date })}`);
-export const getLedger = (month, location) => apiRequest(`/stock/ledger?${query({ month, location })}`);
-export const getMaster = (month) => apiRequest(`/stock/master?${query({ month })}`);
-export const saveReportTime = (date, time) =>
-  apiRequest("/stock/report-time", { method: "PUT", body: { date, time } });
 
-/** params: { date } or { month }, optional { location, kind } */
+/** One area's day-by-day table. range: {from, to}; both optional (server: 1st of the month .. today). */
+export const getArea = (area, range) => apiRequest(`/stock/area?${query({ area, ...range })}`);
+
+/** Closing stock per area per day, + `combined` when more than one area is asked. */
+export const getReport = (areas, range) => apiRequest(`/stock/report?${query({ areas: areas.join(","), ...range })}`);
+
+/** params: { date } or { from, to }, optional { area, location, kind } */
 export const listEntries = (params) => apiRequest(`/entries?${query(params)}`);
 export const getEntry = (id) => apiRequest(`/entries/${encodeURIComponent(id)}`);
 export const createEntry = (body) => apiRequest("/entries", { method: "POST", body });
@@ -20,13 +23,13 @@ export const updateEntry = (id, body) =>
   apiRequest(`/entries/${encodeURIComponent(id)}`, { method: "PATCH", body });
 export const deleteEntry = (id) => apiRequest(`/entries/${encodeURIComponent(id)}`, { method: "DELETE" });
 
-/** Downloads HuskLedger_YYYY-MM.xlsx (Master, one sheet per location, Entries). */
-export async function downloadMonthExcel(month) {
-  const file = await apiRequest(`/export/month?${query({ month })}`, { blob: true });
+/** Downloads HuskLedger_<from>_to_<to>.xlsx (3 area sheets, Report, Entries). range: {from, to} as shown. */
+export async function downloadExcel(range) {
+  const file = await apiRequest(`/export?${query(range)}`, { blob: true });
   const url = URL.createObjectURL(file);
   const link = document.createElement("a");
   link.href = url;
-  link.download = `HuskLedger_${month}.xlsx`;
+  link.download = `HuskLedger_${range.from}_to_${range.to}.xlsx`;
   document.body.append(link);
   link.click();
   link.remove();

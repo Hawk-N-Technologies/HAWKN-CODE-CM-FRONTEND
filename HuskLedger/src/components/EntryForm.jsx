@@ -1,31 +1,50 @@
 import { useState } from "react";
 import { getConfig } from "../api/stock";
-import { LOCATIONS, LOCATION_BY_KEY, MILL_BAG_QTL } from "../constants/locations";
-import { fmtNum, millQtl } from "../lib/format";
-import { emptyForm, fieldErrors } from "../lib/entryForm";
+import { MILL_BAG_QTL } from "../constants/locations";
+import { SECTION_TYPES, emptyForm, fieldErrors, isProduction } from "../lib/entryForm";
+import { fmtAvg, fmtNum, millQtl, shiftDecimal } from "../lib/format";
 import { useLoad } from "../lib/useLoad";
 
 const stopWheel = (e) => e.currentTarget.blur(); // scrolling must never change a number
 
 /**
- * One form for all four locations. Yard / Loading: bags + kg.
- * Thick / Thin husk: bags + loose qtl (+ B.No); the server calculates kg.
+ * Entry form for one section (area):
+ *   Yard:        In (purchase) / Out  - bags + weight (kg or qtl)
+ *   New Milling: Thick / Thin husk produced - bags + loose qtl + B.No (kg worked out by the server)
+ *                Out (total)        - bags + actual weight (kg or qtl)
+ *   Loading:     Consumption        - bags + weight (kg or qtl)
  * onSubmit(form) must return a promise; a rejected ApiError is shown on the form.
  */
-export default function EntryForm({ initial, maxDate, submitLabel, onSubmit, weightUnit = "kg", lockLocation = false }) {
-  const [form, setForm] = useState(() => initial || emptyForm(maxDate));
+export default function EntryForm({ area, initial, maxDate, submitLabel, onSubmit }) {
+  const [form, setForm] = useState(() => initial || emptyForm(maxDate, area));
   const [errors, setErrors] = useState({});
   const [message, setMessage] = useState(null); // {tone, text}
   const [saving, setSaving] = useState(false);
   const config = useLoad("config", getConfig);
   const bagQtl = config.data?.mill_bag_qtl ?? MILL_BAG_QTL; // server setting once loaded
 
-  const loc = LOCATION_BY_KEY[form.location];
-  const set = (field) => (e) => setForm((prev) => ({ ...prev, [field]: e.target.value }));
-  const choose = (field, value) => setForm((prev) => {
-    if (field === "location" && LOCATION_BY_KEY[value]?.mill) return { ...prev, location: value, kind: "IN" };
-    return { ...prev, [field]: value };
+  const types = SECTION_TYPES[area];
+  const production = isProduction(form.location);
+  const clear = (...fields) => setErrors((prev) => {
+    const next = { ...prev };
+    fields.forEach((f) => delete next[f]);
+    return next;
   });
+  const set = (field) => (e) => {
+    const { value } = e.target;
+    setForm((prev) => ({ ...prev, [field]: value }));
+    clear(field, ...(field === "weight" ? ["kg", "qtl"] : []));
+  };
+  const chooseType = (t) => {
+    setForm((prev) => ({ ...prev, location: t.location, kind: t.kind }));
+    clear("location", "kind", "kg", "qtl", "loose_qtl", "batch_no", "bags");
+  };
+  // Switching kg <-> qtl keeps the same weight: the typed number's decimal point moves exactly.
+  const chooseUnit = (unit) => setForm((prev) => (prev.unit === unit ? prev : {
+    ...prev,
+    unit,
+    weight: prev.weight.trim() === "" ? "" : shiftDecimal(prev.weight, unit === "qtl" ? -2 : 2),
+  }));
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -35,7 +54,9 @@ export default function EntryForm({ initial, maxDate, submitLabel, onSubmit, wei
     try {
       const result = await onSubmit(form);
       setMessage(result?.message ? { tone: "ok", text: result.message } : null);
-      if (result?.reset) setForm((prev) => ({ ...emptyForm(prev.date), location: prev.location, kind: prev.kind }));
+      if (result?.reset) {
+        setForm((prev) => ({ ...emptyForm(prev.date, area, prev.unit), location: prev.location, kind: prev.kind }));
+      }
     } catch (err) {
       const byField = fieldErrors(err);
       setErrors(byField);
@@ -46,45 +67,27 @@ export default function EntryForm({ initial, maxDate, submitLabel, onSubmit, wei
   };
 
   const qtl = millQtl(form.bags, form.loose_qtl, bagQtl);
+  const weightKg = form.unit === "qtl" ? shiftDecimal(form.weight, 2) : form.weight;
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="glass space-y-6 p-6 sm:p-8">
-      <fieldset>
-        <legend className="text-sm text-white/60">{loc.mill ? "New Milling Stock Details" : "Location"}</legend>
-        {lockLocation ? (
-          <p className="mt-2 text-base font-semibold text-white">{loc.label}</p>
-        ) : (
-          <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
-            {LOCATIONS.map((l) => (
-              <Choice key={l.key} name="location" checked={form.location === l.key} onChange={() => choose("location", l.key)}>
-                {l.label}
-              </Choice>
-            ))}
-          </div>
-        )}
-        <FieldError text={errors.location} />
-      </fieldset>
-
-      <div className={loc.mill ? "grid gap-4" : "grid gap-4 sm:grid-cols-2"}>
+    <form onSubmit={handleSubmit} noValidate className="glass space-y-6 p-5 sm:p-8">
+      <div className={types.length > 1 ? "grid gap-4 sm:grid-cols-[minmax(0,12rem)_1fr]" : "grid gap-4 sm:grid-cols-2"}>
         <label className="block text-sm text-white/70">
           Date
           <input type="date" required max={maxDate} value={form.date} onChange={set("date")} className="field mt-1 text-base font-medium tabular-nums" />
           <FieldError text={errors.date} />
         </label>
-        {!loc.mill && (
-          <fieldset>
-            <legend className="text-sm text-white/70">Type</legend>
-            <div className="mt-1 grid grid-cols-2 gap-2">
-              <Choice name="kind" checked={form.kind === "IN"} onChange={() => choose("kind", "IN")}>
-                {loc.inLabel}
+        <fieldset>
+          <legend className="text-sm text-white/70">Type</legend>
+          <div className={`mt-1 grid gap-2 ${types.length === 3 ? "grid-cols-1 sm:grid-cols-3" : types.length === 2 ? "grid-cols-2" : "grid-cols-1"}`}>
+            {types.map((t) => (
+              <Choice key={t.location + t.kind} name="type" checked={form.location === t.location && form.kind === t.kind} onChange={() => chooseType(t)}>
+                {t.label}
               </Choice>
-              <Choice name="kind" checked={form.kind === "OUT"} onChange={() => choose("kind", "OUT")}>
-                {loc.outLabel}
-              </Choice>
-            </div>
-            <FieldError text={errors.kind} />
-          </fieldset>
-        )}
+            ))}
+          </div>
+          <FieldError text={errors.kind || errors.location} />
+        </fieldset>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-3">
@@ -94,7 +97,7 @@ export default function EntryForm({ initial, maxDate, submitLabel, onSubmit, wei
           <FieldError text={errors.bags} />
         </label>
 
-        {loc.mill ? (
+        {production ? (
           <>
             <label className="block text-sm text-white/70">
               Loose Qty (qtl)
@@ -102,33 +105,46 @@ export default function EntryForm({ initial, maxDate, submitLabel, onSubmit, wei
               <FieldError text={errors.loose_qtl} />
             </label>
             <label className="block text-sm text-white/70">
-              B.No{form.kind === "IN" && <span className="text-husk"> *</span>}
+              B.No<span className="text-husk"> *</span>
               <input maxLength={32} value={form.batch_no} onChange={set("batch_no")} placeholder="B 2238" className="field mt-1" />
               <FieldError text={errors.batch_no} />
             </label>
           </>
         ) : (
-          <label className="block text-sm text-white/70 sm:col-span-2">
-            {weightUnit === "qtl" ? "Qtl" : "Husk Stock (In Kgs)"}
+          <div className="sm:col-span-2">
+            <div className="flex items-center justify-between gap-2 text-sm text-white/70">
+              <label htmlFor="weight">Weight ({form.unit === "qtl" ? "qtl" : "kg"})</label>
+              <div role="group" aria-label="Weight unit" className="flex gap-1">
+                {["kg", "qtl"].map((u) => (
+                  <button key={u} type="button" aria-pressed={form.unit === u} onClick={() => chooseUnit(u)} className={`tab h-7 px-3 ${form.unit === u ? "tab-on" : ""}`}>
+                    {u}
+                  </button>
+                ))}
+              </div>
+            </div>
             <input
+              id="weight"
               type="number"
               inputMode="decimal"
               min="0"
-              step="0.01"
-              value={weightUnit === "qtl" && form.kg !== "" ? String(Number(form.kg) / 100) : form.kg}
-              onChange={(e) => setForm((prev) => ({
-                ...prev,
-                kg: weightUnit === "qtl" && e.target.value !== "" ? String(Number(e.target.value) * 100) : e.target.value,
-              }))}
+              step={form.unit === "qtl" ? "0.0001" : "0.01"}
+              value={form.weight}
+              onChange={set("weight")}
               onWheel={stopWheel}
-              className="field mt-1 font-mono"
+              className="field mt-1 text-base font-semibold font-mono tabular-nums"
             />
-            <FieldError text={errors.kg} />
-          </label>
+            <FieldError text={errors.kg || errors.qtl} />
+            {weightKg !== "" && (
+              <p className="mt-1 font-mono text-xs text-white/50 tabular-nums" aria-live="polite">
+                {form.unit === "qtl" && `= ${fmtNum(weightKg)} kg · `}
+                Avg Wt: {fmtAvg(weightKg, form.bags, form.location === "MILL")} {form.location === "MILL" ? "qtl" : "kg"}/bag
+              </p>
+            )}
+          </div>
         )}
       </div>
 
-      {loc.mill && (
+      {production && (
         <p className="font-mono text-base font-semibold text-white/90 tabular-nums" aria-live="polite">
           Qtl: {fmtNum(qtl)} · {fmtNum(qtl * 100)} kg <span className="font-sans text-sm font-normal text-white/50">({fmtNum(bagQtl)} qtl per bag)</span>
           <FieldError text={errors.kg} />

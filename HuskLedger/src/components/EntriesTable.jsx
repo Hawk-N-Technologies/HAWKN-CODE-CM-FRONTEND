@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { deleteEntry } from "../api/stock";
-import { LOCATION_BY_KEY, kindLabel } from "../constants/locations";
+import { AREA_BY_KEY, LOCATION_BY_KEY, kindLabel } from "../constants/locations";
 import { fmtNum, fmtWeight, shortDate } from "../lib/format";
 
 /**
@@ -40,7 +40,7 @@ export default function EntriesTable({ result, showLocation = false, showDate = 
           <thead>
             <tr>
               {showDate && <th>Date</th>}
-              {showLocation && <th>Location</th>}
+              {showLocation && <th>Section</th>}
               <th>Type</th>
               <th className="num">Bags</th>
               <th className="num">Weight</th>
@@ -56,12 +56,14 @@ export default function EntriesTable({ result, showLocation = false, showDate = 
               return (
                 <tr key={e.id}>
                   {showDate && <td className="font-mono">{shortDate(e.date)}</td>}
-                  {showLocation && <td>{loc.label}</td>}
+                  {showLocation && <td>{AREA_BY_KEY[loc.area].label}</td>}
                   <td>
-                    <span className={e.kind === "IN" ? "pill-in" : "pill-out"}>{kindLabel(e.location, e.kind)}</span>
+                    <span className={e.kind === "IN" ? "pill-in" : "pill-out"}>
+                      {loc.area === "MILL" && e.location !== "MILL" ? `${loc.label} · ` : ""}{kindLabel(e.location, e.kind)}
+                    </span>
                   </td>
                   <td className="num">{fmtNum(e.bags)}</td>
-                  <td className="num">{fmtWeight(e.kg, loc.mill)}</td>
+                  <td className="num">{fmtWeight(e.kg, loc.qtl)}</td>
                   <td>{e.batch_no || "—"}</td>
                   <td className="max-w-48 truncate" title={e.note}>{e.note || "—"}</td>
                   <td className="text-white/60">{e.updated_by ? `${e.created_by} → ${e.updated_by}` : e.created_by}</td>
