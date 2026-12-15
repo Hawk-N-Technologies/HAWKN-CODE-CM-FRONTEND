@@ -7,6 +7,7 @@ import AppShell from "./components/AppShell";
 import Backdrop from "./components/Backdrop";
 import { AREAS } from "./constants/locations";
 import AreaPage from "./pages/AreaPage";
+import ConsumptionReportPage from "./pages/ConsumptionReportPage";
 import { EditEntryPage, NewEntryPage, OldNewEntryRedirect } from "./pages/EntryPage";
 import LoginPage from "./pages/LoginPage";
 import NotFoundPage from "./pages/NotFoundPage";
@@ -39,6 +40,7 @@ export default function App() {
                 <Route key={`${a.key}-new`} path={`${a.path.slice(1)}/new`} element={<NewEntryPage area={a.key} />} />,
               ])}
               <Route path="report" element={<ReportPage />} />
+              <Route path="report/consumption" element={<ConsumptionReportPage />} />
               <Route path="entries/new" element={<OldNewEntryRedirect />} />
               <Route path="entries/:id/edit" element={<EditEntryPage />} />
               <Route

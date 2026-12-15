@@ -17,7 +17,7 @@ export default function AppShell() {
   const { pathname } = useLocation();
   return (
     <div className="mx-auto max-w-6xl px-3 pb-24 sm:px-4">
-      <header className="glass sticky top-2 z-10 mt-2 px-3 py-2 sm:top-4 sm:mt-4 sm:px-5 sm:py-3">
+      <header className="glass bg-ink/90 sticky top-2 z-10 mt-2 px-3 py-2 sm:top-4 sm:mt-4 sm:px-5 sm:py-3">
         <div className="flex items-center justify-between gap-3">
           <Link to="/" className="font-semibold tracking-tight">
             Husk<span className="text-husk">Ledger</span>

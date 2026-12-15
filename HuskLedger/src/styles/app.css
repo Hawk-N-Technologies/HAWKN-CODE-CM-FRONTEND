@@ -151,6 +151,8 @@ body {
   .data-table td { padding: 0.5rem 0.75rem; border-bottom: 1px solid rgb(255 255 255 / 0.05); }
   .data-table tbody tr:hover { background: rgb(255 255 255 / 0.03); }
   .data-table .num { text-align: right; }
+  /* New Milling has 16 columns: tighter cells so Closing fits on a laptop screen */
+  .data-table-tight th, .data-table-tight td { padding-left: 0.5rem; padding-right: 0.5rem; }
   .data-table td.num { font-family: var(--font-mono); font-size: 0.9375rem; font-weight: 500; color: rgb(255 255 255 / 0.92); font-variant-numeric: tabular-nums; }
 }
 
