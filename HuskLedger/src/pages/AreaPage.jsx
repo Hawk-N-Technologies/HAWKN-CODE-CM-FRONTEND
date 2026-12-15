@@ -11,6 +11,7 @@ import { useRange } from "../lib/useRange";
 import { useToday } from "../lib/useToday";
 
 // Column groups per section, in the same order as the Excel sheets. Each cell: (row) -> text.
+// New Milling follows the client's order: Opening, Thick, Thin, Total, Out, Closing.
 const kg = (part) => [
   { head: "Bags", cell: (r) => fmtNum(r[part].bags) },
   { head: "Kgs", cell: (r) => fmtNum(r[part].kg) },
@@ -52,6 +53,7 @@ const GROUPS = {
         { head: "Qtl", cell: (r) => fmtQtl(r.thin.kg) },
       ],
     },
+    { title: "Total (Thick + Thin)", cols: qtl("in") },
     {
       title: "Out (total)",
       cols: [
@@ -61,7 +63,6 @@ const GROUPS = {
       ],
     },
     { title: "Closing", cols: qtl("closing") },
-    { title: "Total produced", cols: qtl("in") },
   ],
   LOADING: [
     { title: "Opening", cols: kg("opening") },
@@ -126,7 +127,7 @@ export default function AreaPage({ area }) {
       )}
       {table.data && (
         <div className="glass mt-6 overflow-x-auto">
-          <table className="data-table" data-testid={`area-table-${area}`}>
+          <table className={`data-table ${area === "MILL" ? "data-table-tight" : ""}`} data-testid={`area-table-${area}`}>
             <thead>
               <tr>
                 <th rowSpan={2}>Date</th>
@@ -162,7 +163,10 @@ export default function AreaPage({ area }) {
 
       <Reveal className="mt-10">
         <h2 className="text-lg font-semibold">Entries · {meta.label}</h2>
-        <EntriesTable result={entries} showDate onChanged={() => {
+        {area === "LOADING" && (
+          <p className="mt-1 text-xs text-white/40">Includes the Yard Husk Out and New Milling Out entries that fill In automatically.</p>
+        )}
+        <EntriesTable result={entries} area={area} showDate onChanged={() => {
           entries.reload();
           table.reload();
         }}

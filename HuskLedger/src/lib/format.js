@@ -60,3 +60,9 @@ export function shiftDecimal(value, places) {
 /** Same formula as the server: bags x bag weight + loose qtl, rounded to 0.01 qtl. */
 export const millQtl = (bags, looseQtl, bagQtl = MILL_BAG_QTL) =>
   Math.round(((Number(bags) || 0) * bagQtl + (Number(looseQtl) || 0)) * 100) / 100;
+
+/** Exact sum of {bags, kg} amounts: kg (2 decimals) are added as whole hundredths, never as floats. */
+export const sumAmounts = (amounts) => ({
+  bags: amounts.reduce((sum, a) => sum + a.bags, 0),
+  kg: amounts.reduce((hundredths, a) => hundredths + Math.round(a.kg * 100), 0) / 100,
+});

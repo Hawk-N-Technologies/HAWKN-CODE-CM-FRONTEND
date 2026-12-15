@@ -40,11 +40,12 @@ The production build needs no settings: it always calls `/api/v1` on its own add
 | `/login` | Everyone | Sign in |
 | `/` (**Today** button, always at the top) | Admin, User | Each section's stock on a day (today by default), the total of all three, and that day's entries |
 | `/yard` | Admin, User | **Yard Husk Stock**: Opening · In (purchase) · Out (bags, avg wt, kg) · Closing, one row per day |
-| `/milling` | Admin, User | **New Milling Husk Stock** (qtl): Opening · Thick · Thin · Out (total) · Closing · Total produced |
-| `/loading` | Admin, User | **Husk Loading Area**: Opening · In (= Yard Out + New Milling Out, automatic) · Consumption · Closing |
+| `/milling` | Admin, User | **New Milling Husk Stock** (qtl): Opening · Thick · Thin · Total (thick + thin) · Out (total) · Closing |
+| `/loading` | Admin, User | **Husk Loading Area**: Opening · In (= Yard Out + New Milling Out, automatic) · Consumption · Closing. Its entries list also shows those Yard / New Milling Out entries as "Auto In" |
 | `/yard/new`, `/milling/new`, `/loading/new` (`?date=`) | Admin, User | Entry page per section, with buttons to switch section |
 | `/entries/:id/edit` | Admin, User | Edit an entry (only changed fields are sent). Entry types from before P8: date and note only |
 | `/report` | Admin, User | Closing stock of the chosen sections (one, two or all three) and their exact sum |
+| `/report/consumption` | Admin, User | Husk Loading Area consumption per day, the total for the dates, and the consumption entries |
 | `/users` | Admin | Add users, reset passwords, switch Admin/User, deactivate (never delete) |
 
 Old addresses (`/bought-out`, `/milling-unit`, `/master`, `/ledger`, `/today`, `/entries/new?location=`) lead to the new pages.
@@ -58,7 +59,7 @@ never through floating-point maths. Thick / thin husk: bags + loose qtl + B.No; 
 bag weight (`HL_MILL_BAG_QTL`, from `/api/v1/config`).
 
 **Download Excel** (section pages and Report) saves `HuskLedger_<from>_to_<to>.xlsx` for the dates shown:
-the three section sheets, Report and all entries.
+the three section sheets, Report, Loading Consumption and all entries.
 
 ## Look
 

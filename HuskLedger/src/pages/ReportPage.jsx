@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { downloadExcel, getReport } from "../api/stock";
 import DateRange from "../components/DateRange";
+import ReportTabs from "../components/ReportTabs";
 import Reveal from "../components/Reveal";
 import { AREAS, AREA_BY_KEY } from "../constants/locations";
 import { fmtNum, shortDate } from "../lib/format";
@@ -44,6 +45,7 @@ export default function ReportPage() {
           {download.busy ? "Preparing…" : "Download Excel"}
         </button>
       </Reveal>
+      <ReportTabs />
 
       <Reveal className="mt-6 space-y-4">
         <fieldset>
