@@ -48,6 +48,12 @@ The production build needs no settings: it always calls `/api/v1` on its own add
 | `/report/consumption` | Admin, User | Husk Loading Area consumption per day, the total for the dates, and the consumption entries |
 | `/users` | Admin | Add users, reset passwords, switch Admin/User, deactivate (never delete) |
 
+**Navigation (P10):** a glass sidebar on the left from 1024 px wide (Today, the three sections, Report, Users,
+then the user name and Log out). The lit item slides to the page you open. Under 1440 px it shows icons only
+(names on hover), so the wide tables keep their room; the arrow button switches between icons and full names,
+and the choice is kept in that browser. Phones and tablets: a top bar with Today and a menu button that slides
+the same sidebar in from the left (closes on a link, Back, Escape or a tap outside).
+
 Old addresses (`/bought-out`, `/milling-unit`, `/master`, `/ledger`, `/today`, `/entries/new?location=`) lead to the new pages.
 
 **Calendar:** every section page and the Report have **From (optional)** and **To**, kept in the address
@@ -73,10 +79,11 @@ All motion respects the OS "reduce motion" setting.
 src/
   api/            client.js (all backend calls, CSRF, errors), auth.js, stock.js, users.js
   auth/           AuthProvider (who is signed in), RequireAuth (route guard), roles
-  components/     AppShell, Backdrop, Reveal, PageMessage, DateRange, EntryForm, EntriesTable
+  components/     AppShell (sidebar / phone menu), NavIcon, Backdrop, Reveal, PageMessage, DateRange, ReportTabs, EntryForm, EntriesTable
   constants/      locations (entry locations + the 3 sections; keys match the backend)
   lib/            format.js (dates, kg/qtl, exact decimal shift), entryForm.js (form <-> API), useLoad.js (data loading),
-                  useRange.js (From/To in the address), useToday.js (date that follows the clock)
+                  useRange.js (From/To in the address), useToday.js (date that follows the clock),
+                  useMediaQuery.js (screen-width switch for the sidebar)
   pages/          one file per screen
   styles/         app.css (theme + glass/metal classes)
 ```
